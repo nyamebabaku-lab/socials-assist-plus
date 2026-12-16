@@ -1,0 +1,96 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { LogOut, Moon, Sun, Monitor, Trash2, DoorOpen, Plus, RotateCcw, KeyRound } from 'lucide-react';
+import { useStore, updateWorkspace, deleteWorkspace, removeMember, signOut, setPrefs, viewAs, boot } from '../data/store';
+import { Card, Button, Field, Input, Select, Segmented, Avatar, cx } from '../components/ui';
+import { toast } from '../components/toast';
+import { TIMEZONES } from '../lib/time';
+import { canManage, ROLES } from '../lib/posts';
+import { DEMO } from '../config';
+import { api } from '../data/store';
+import { DEMO_PEOPLE } from '../data/demo';
+
+const COLORS = ['#7c3aed', '#f43f5e', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#6366f1', '#111827'];
+
+export default function Settings() {
+  const { workspace, me, session, prefs } = useStore();
+  const nav = useNavigate();
+  const [name, setName] = useState(workspace.name);
+  const [tz, setTz] = useState(workspace.timezone);
+  const [busy, setBusy] = useState('');
+  const [pw, setPw] = useState('');
+  const manager = canManage(me);
+  const tzs = TIMEZONES.includes(workspace.timezone) ? TIMEZONES : [workspace.timezone, ...TIMEZONES];
+  const run = (k, fn) => async () => { setBusy(k); try { await fn(); } catch (e) { toast.error('That didn\'t work', e.message); } finally { setBusy(''); } };
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <h1 className="text-2xl font-extrabold tracking-tight">Settings</h1>
+
+      {DEMO && (
+        <Card className="border-brand-200 p-5 dark:border-brand-500/30">
+          <h2 className="font-bold">Demo: view as</h2>
+          <p className="mb-3 text-sm text-slate-500">Try the app as each person to see how approvals work.</p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {DEMO_PEOPLE.map((p) => (
+              <button type="button" key={p.user_id} onClick={run(p.user_id, async () => { await viewAs(p.user_id); toast.success(`Now viewing as ${p.name}`); nav('/'); })} className={cx('flex items-center gap-2.5 rounded-xl border p-2.5 text-left', session.userId === p.user_id ? 'border-brand-400 bg-brand-50 dark:bg-brand-500/15' : 'border-slate-200 dark:border-white/10')}>
+                <Avatar name={p.name} className="!h-8 !w-8 text-xs" />
+                <span><span className="block text-sm font-semibold">{p.name}</span><span className="block text-xs text-slate-500">{ROLES[p.role].label}{p.role === 'staff' ? ' (needs approval)' : ''}</span></span>
+              </button>
+            ))}
+          </div>
+          <Button variant="ghost" size="sm" className="mt-3" loading={busy === 'reset'} onClick={run('reset', async () => { if (!confirm('Put the demo back to how it started?')) return; await api.reset(); await boot(); toast.success('Demo reset'); nav('/'); })}><RotateCcw className="h-4 w-4" /> Reset demo</Button>
+        </Card>
+      )}
+
+      <Card className="p-5">
+        <h2 className="mb-4 font-bold">Workspace</h2>
+        <div className="space-y-4">
+          <Field label="Name"><Input value={name} disabled={!manager} onChange={(e) => setName(e.target.value)} /></Field>
+          <Field label="Time zone" hint="Post times are in this zone for everyone on the team."><Select value={tz} disabled={!manager} onChange={(e) => setTz(e.target.value)}>{tzs.map((z) => <option key={z}>{z}</option>)}</Select></Field>
+          <Field label="Colour">
+            <div className="flex flex-wrap gap-2">
+              {COLORS.map((c) => <button type="button" key={c} disabled={!manager} aria-label={`Colour ${c}`} onClick={run('color', () => updateWorkspace({ color: c }))} className={cx('h-8 w-8 rounded-full ring-offset-2 transition dark:ring-offset-ink-900', workspace.color === c && 'ring-2 ring-slate-900 dark:ring-white')} style={{ background: c }} />)}
+            </div>
+          </Field>
+          {manager && <Button loading={busy === 'ws'} disabled={!name.trim() || (name === workspace.name && tz === workspace.timezone)} onClick={run('ws', async () => { await updateWorkspace({ name: name.trim(), timezone: tz }); toast.success('Saved'); })}>Save</Button>}
+        </div>
+      </Card>
+
+      <Card className="p-5">
+        <h2 className="mb-3 font-bold">Appearance</h2>
+        <Segmented value={prefs.dark == null ? 'auto' : prefs.dark ? 'dark' : 'light'} onChange={(v) => setPrefs({ dark: v === 'auto' ? null : v === 'dark' })} options={[{ value: 'auto', label: <span className="inline-flex items-center gap-1.5"><Monitor className="h-4 w-4" /> Auto</span> }, { value: 'light', label: <span className="inline-flex items-center gap-1.5"><Sun className="h-4 w-4" /> Light</span> }, { value: 'dark', label: <span className="inline-flex items-center gap-1.5"><Moon className="h-4 w-4" /> Dark</span> }]} />
+      </Card>
+
+      <Card className="p-5">
+        <h2 className="mb-1 font-bold">Your account</h2>
+        <p className="mb-4 text-sm text-slate-500">{session.email} · {ROLES[me.role].label} in {workspace.name}</p>
+        {!DEMO && (
+          <div className="mb-4 flex gap-2">
+            <Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password" autoComplete="new-password" />
+            <Button variant="outline" loading={busy === 'pw'} disabled={pw.length < 6} onClick={run('pw', async () => { await api.changePassword(pw); setPw(''); toast.success('Password changed'); })}><KeyRound className="h-4 w-4" /> Change</Button>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => nav('/start')}><Plus className="h-4 w-4" /> Add workspace</Button>
+          {!DEMO && <Button variant="outline" onClick={signOut}><LogOut className="h-4 w-4" /> Sign out</Button>}
+        </div>
+      </Card>
+
+      <Card className="border-rose-200 p-5 dark:border-rose-500/20">
+        <h2 className="mb-3 font-bold text-rose-600">Leave or delete</h2>
+        {me.role === 'owner' ? (
+          <Button variant="danger" loading={busy === 'del'} onClick={run('del', async () => {
+            const typed = prompt(`This deletes ${workspace.name} with all its posts, files and accounts for everyone. Type the workspace name to confirm.`);
+            if (typed == null) return;
+            if (typed.trim() !== workspace.name) return toast.error('Name didn\'t match — nothing deleted');
+            await deleteWorkspace(); toast.success('Workspace deleted'); nav('/');
+          })}><Trash2 className="h-4 w-4" /> Delete workspace</Button>
+        ) : (
+          <Button variant="danger" loading={busy === 'leave'} onClick={run('leave', async () => { if (!confirm(`Leave ${workspace.name}? You'll need a new invite code to come back.`)) return; await removeMember(me.user_id); toast.success('You left the workspace'); nav('/'); })}><DoorOpen className="h-4 w-4" /> Leave workspace</Button>
+        )}
+      </Card>
+      <p className="pb-4 text-center text-xs text-slate-400">Socials Assist Plus · version 0.1 (stage 1)</p>
+    </div>
+  );
+}
