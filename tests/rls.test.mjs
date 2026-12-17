@@ -8,6 +8,7 @@ const sql = readFileSync(new URL('../supabase/migrations/0001_socialsplus.sql', 
   .split('-- ------------------------------------------------------------------ STORAGE (Supabase only)')[0];
 const sql3 = readFileSync(new URL('../supabase/migrations/0003_stage2.sql', import.meta.url), 'utf8');
 const sql4 = readFileSync(new URL('../supabase/migrations/0004_ai.sql', import.meta.url), 'utf8');
+const sql5 = readFileSync(new URL('../supabase/migrations/0005_publish.sql', import.meta.url), 'utf8').split('-- ------------------------------------------------------------------ CRON (Supabase only)')[0];
 
 const db = new PGlite();
 const U = { owner: '00000000-0000-0000-0000-000000000001', mgr: '00000000-0000-0000-0000-000000000002', staff: '00000000-0000-0000-0000-000000000003', free: '00000000-0000-0000-0000-000000000004', out: '00000000-0000-0000-0000-000000000005' };
@@ -23,6 +24,7 @@ await db.exec(`
 await db.exec(sql);
 await db.exec(sql3);
 await db.exec(sql4);
+await db.exec(sql5);
 
 /** Runs as a signed-in user (or as the server when who is null). */
 async function as(who, q, params) {
@@ -110,7 +112,7 @@ test('staff only change their own posts', async () => {
   assert.equal((await as('mgr', 'delete from socialsplus.posts where id = $1 returning id', [p.id])).length, 1);
 });
 
-test('publisher: test accounts publish, live ones fail for now, retry works', async () => {
+test('publisher: test accounts publish, unconnected live ones fail, retry works', async () => {
   const t = (await addPost('owner', 'scheduled', [accA])).id;
   const mix = (await addPost('owner', 'scheduled', [accA, accB])).id;
   const later = (await addPost('owner', 'scheduled', [accA])).id;
@@ -129,6 +131,31 @@ test('publisher: test accounts publish, live ones fail for now, retry works', as
   assert.equal((await as('owner', 'select status from socialsplus.posts where id = $1', [mix]))[0].status, 'partial');
   assert.equal((await as('owner', `select current_setting('socialsplus.server', true) s`))[0].s, '', 'server flag is cleared');
   assert.equal((await as('out', 'select * from socialsplus.post_results')).length, 0);
+});
+
+test('live publishing: connected accounts are queued, claimed once, then finished', async () => {
+  await as(null, `insert into socialsplus.account_tokens (account_id, access_token) values ($1, 'v1:enc') on conflict (account_id) do update set access_token = excluded.access_token`, [accB]);
+  const id = (await addPost('owner', 'scheduled', [accA, accB])).id;
+  await as('owner', `update socialsplus.posts set scheduled_at = now() - interval '1 minute' where id = $1`, [id]);
+  await as(null, 'select socialsplus.run_due()');
+  assert.equal((await as('owner', 'select status from socialsplus.posts where id = $1', [id]))[0].status, 'publishing');
+  assert.deepEqual((await as('owner', 'select status from socialsplus.post_results where post_id = $1 order by status', [id])).map((r) => r.status), ['queued', 'test']);
+  // clients can't see tokens, run the queue or read the connect tables
+  await fails(as('owner', 'select * from socialsplus.account_tokens'), /permission denied/);
+  await fails(as('owner', 'select * from socialsplus.claim_work(5)'), /permission denied/);
+  await fails(as('owner', 'select * from socialsplus.oauth_pending'), /permission denied/);
+  await fails(as('owner', 'select socialsplus.finish_post($1)', [id]), /permission denied/);
+  const got = await as(null, 'select * from socialsplus.claim_work(5)');
+  assert.equal(got.length, 1);
+  assert.equal(got[0].tries, 1);
+  assert.equal((await as(null, 'select * from socialsplus.claim_work(5)')).length, 0, 'locked while one run works on it');
+  assert.equal((await as(null, 'select socialsplus.finish_post($1) s', [id]))[0].s, 'publishing');
+  await as(null, `update socialsplus.post_results set status = 'published', external_id = '123_456' where id = $1`, [got[0].id]);
+  assert.equal((await as(null, 'select socialsplus.finish_post($1) s', [id]))[0].s, 'published');
+  const post = (await as('owner', 'select status, published_at from socialsplus.posts where id = $1', [id]))[0];
+  assert.equal(post.status, 'published');
+  assert.ok(post.published_at);
+  await as(null, 'delete from socialsplus.account_tokens where account_id = $1', [accB]);
 });
 
 test('alerts: approval requests, decisions and failures reach the right people', async () => {

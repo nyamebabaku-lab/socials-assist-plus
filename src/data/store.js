@@ -38,7 +38,7 @@ async function call(fn) {
     return r;
   } catch (e) {
     if (isNetwork(e)) set({ online: false });
-    throw new Error(friendly(e));
+    throw Object.assign(new Error(friendly(e)), { setup: !!e?.setup });
   }
 }
 
@@ -173,6 +173,22 @@ export async function deleteAccount(id) { await call(() => api.deleteAccount(id)
 
 // ------------------------------------------------------------------ media library
 /** Reads size / length of a picture or video before upload. */
+/** PNG/WebP pictures become JPEG (Instagram only accepts JPEG); very large pictures are scaled down. */
+async function toJpeg(file) {
+  if (!/^image\/(png|webp|avif|bmp)$/.test(file.type) && !(file.type === 'image/jpeg' && file.size > 8e6)) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
+    return blob ? new File([blob], file.name.replace(/\.[a-z0-9]+$/i, '') + '.jpg', { type: 'image/jpeg' }) : file;
+  } catch { return file; }
+}
+
 function probe(file) {
   const kind = file.type.startsWith('video/') ? 'video' : 'image';
   return new Promise((resolve) => {
@@ -202,8 +218,9 @@ export async function uploadFiles(files, maxBytes) {
     if (file.size > maxBytes) throw new Error(`${file.name} is too big (50 MB at most)`);
     set({ uploads: [...get().uploads, { id, name: file.name }] });
     try {
-      const meta = await probe(file);
-      const row = await call(() => api.upload(get().wsId, file, meta));
+      const ready = await toJpeg(file);
+      const meta = await probe(ready);
+      const row = await call(() => api.upload(get().wsId, ready, meta));
       set({ media: [row, ...get().media] });
       out.push(row);
     } finally {
@@ -240,3 +257,8 @@ export const setPrefs = (p) => set({ prefs: { ...get().prefs, ...p } });
 // ------------------------------------------------------------------ AI writer
 export const aiWrite = (req) => call(() => api.aiWrite(get().wsId, req));
 export const aiUsed = () => api.aiUsed(get().wsId).catch(() => null);
+
+// ------------------------------------------------------------------ connecting Facebook & Instagram
+export const metaStart = () => call(() => api.metaStart(get().wsId));
+export const metaList = (id) => call(() => api.metaList(id));
+export async function metaFinish(id, keys) { const r = await call(() => api.metaFinish(id, keys)); await refresh(); return r; }

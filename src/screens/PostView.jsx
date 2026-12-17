@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Pencil, Copy, Trash2, Check, Undo2, RotateCcw, ExternalLink, FlaskConical, AlertCircle, Clock, UserRound } from 'lucide-react';
+import { Pencil, Copy, Trash2, Check, Undo2, RotateCcw, ExternalLink, FlaskConical, AlertCircle, Clock, UserRound, Loader2 } from 'lucide-react';
 import { useStore, deletePost, reviewPost, retryPost } from '../data/store';
 import { useUi, closePost } from '../data/ui';
-import { Modal, Button, StatusPill, MediaThumb, AccountAvatar, Textarea, PlatformIcon } from '../components/ui';
+import { Modal, Button, StatusPill, MediaThumb, AccountAvatar, Textarea, PlatformIcon, cx } from '../components/ui';
 import { toast } from '../components/toast';
 import { canEdit, canManage, isSent } from '../lib/posts';
 import PostPreviews from '../components/Preview';
@@ -111,11 +111,12 @@ export default function PostView() {
                     {a ? <AccountAvatar account={a} size={32} /> : <span className="h-8 w-8 rounded-full bg-slate-100" />}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{a?.name || 'Removed account'}</p>
-                      {r?.error && <p className="text-xs text-rose-600"><AlertCircle className="mr-1 inline h-3 w-3" />{r.error}</p>}
+                      {r?.error && <p className={cx('text-xs', r.status === 'failed' ? 'text-rose-600' : 'text-amber-700 dark:text-amber-400')}><AlertCircle className="mr-1 inline h-3 w-3" />{r.status === 'failed' ? '' : 'Will try again: '}{r.error}</p>}
                     </div>
                     {r?.status === 'test' && <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"><FlaskConical className="h-3 w-3" /> Test — not sent</span>}
                     {r?.status === 'published' && (r.url ? <a href={r.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">Published <ExternalLink className="h-3 w-3" /></a> : <span className="text-xs font-semibold text-emerald-600">Published</span>)}
                     {r?.status === 'failed' && <span className="text-xs font-semibold text-rose-600">Failed</span>}
+                    {(r?.status === 'queued' || r?.status === 'processing') && <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-300"><Loader2 className="h-3 w-3 animate-spin" /> {r.status === 'processing' ? 'Processing…' : 'Sending…'}</span>}
                   </div>
                 );
               })}

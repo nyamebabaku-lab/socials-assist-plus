@@ -19,6 +19,18 @@ async function all(q) {
 const POST_FIELDS = ['caption', 'overrides', 'media_ids', 'account_ids', 'scheduled_at', 'status', 'review_note', 'label'];
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
 
+/** Calls one of our Edge Functions and turns its { error } reply into a plain message. */
+async function fn(name, body, offline = 'Could not reach the server. Check your internet.') {
+  const { data, error } = await supabase.functions.invoke(name, { body });
+  if (error) {
+    let msg = error.message, extra = {};
+    try { extra = await error.context.json(); msg = extra.error || msg; } catch { /* not JSON */ }
+    if (/Failed to send|NetworkError|fetch/i.test(msg)) msg = offline;
+    throw Object.assign(new Error(msg), { setup: !!extra.setup });
+  }
+  return data;
+}
+
 export const live = {
   async session() {
     const { data } = await supabase.auth.getSession();
@@ -137,17 +149,11 @@ export const live = {
   },
 
   updateWorkspace: (id, patch) => must(supabase.from('workspaces').update(pick(patch, ['name', 'timezone', 'color', 'brand_voice'])).eq('id', id)),
+  async metaStart(wsId) { return fn('socialsplus-connect', { action: 'start', workspace_id: wsId, return_to: `${location.origin}${location.pathname}` }); },
+  metaList: (id) => fn('socialsplus-connect', { action: 'list', id }),
+  metaFinish: (id, keys) => fn('socialsplus-connect', { action: 'finish', id, keys }),
   aiUsed: (wsId) => must(supabase.rpc('ai_used', { ws: wsId })),
-  async aiWrite(wsId, req) {
-    const { data, error } = await supabase.functions.invoke('socialsplus-ai', { body: { ...req, workspace_id: wsId } });
-    if (error) {
-      let msg = error.message;
-      try { msg = (await error.context.json()).error || msg; } catch { /* not JSON */ }
-      if (/Failed to send|NetworkError|fetch/i.test(msg)) msg = 'Could not reach the AI writer. Check your internet.';
-      throw new Error(msg);
-    }
-    return data;
-  },
+  aiWrite: (wsId, req) => fn('socialsplus-ai', { ...req, workspace_id: wsId }, 'Could not reach the AI writer. Check your internet.'),
   async deleteWorkspace(id) {
     const files = await all(() => supabase.from('media').select('path').eq('workspace_id', id).order('id'));
     const r = await must(supabase.from('workspaces').delete().eq('id', id).select('id'));

@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { Plus, Pencil, Trash2, FlaskConical, ShieldCheck, AlertTriangle, ArrowLeft } from 'lucide-react';
-import { useStore, addAccount, updateAccount, deleteAccount } from '../data/store';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Plus, Pencil, Trash2, FlaskConical, ShieldCheck, AlertTriangle, ArrowLeft, Zap, BookOpen, RefreshCw, Check } from 'lucide-react';
+import { useStore, addAccount, updateAccount, deleteAccount, metaStart, metaList, metaFinish } from '../data/store';
 import { Card, Button, Modal, Field, Input, AccountAvatar, PlatformIcon, Empty, cx } from '../components/ui';
 import { toast } from '../components/toast';
 import { PLATFORMS, PLATFORM_IDS } from '../lib/platforms';
@@ -27,7 +28,7 @@ function AccountForm({ platform, account, onDone, onBack }) {
       {!account && (
         <div className="rounded-2xl bg-amber-50 p-3.5 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
           <p className="flex items-center gap-1.5 font-bold"><FlaskConical className="h-4 w-4" /> Test account for now</p>
-          <p className="mt-1">Signing in to {P.name} directly switches on once {P.name} approves Socials Assist Plus. Until then you can add the account as a <b>test account</b> and plan everything. Posts are marked as published, but nothing is sent.</p>
+          <p className="mt-1">Real posting to {P.name} comes in a later update (see <Link to="/guides" className="font-semibold underline">Setup guides</Link>). Until then add it as a <b>test account</b> and plan everything. Posts are marked as published, but nothing is sent.</p>
         </div>
       )}
       <Field label="Account or page name"><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={platform === 'facebook' ? 'e.g. Capital O2 Estates' : 'e.g. capitalo2'} /></Field>
@@ -47,7 +48,45 @@ export default function Accounts() {
   const [adding, setAdding] = useState(false);
   const [platform, setPlatform] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const nav = useNavigate();
+  const [pick, setPick] = useState(null);       // { id, items, chosen }
+  const [busy, setBusy] = useState('');
   const close = () => { setAdding(false); setPlatform(null); setEditing(null); };
+
+  async function connectMeta() {
+    setBusy('meta');
+    try {
+      const r = await metaStart();
+      if (r.demo) return openPicker(r.id);
+      window.location.href = r.url;   // Facebook login, then back here with ?connect=
+    } catch (e) {
+      toast.error('Could not start', e.message);
+      if (e.setup) nav('/guides');
+      setBusy('');
+    }
+  }
+  async function openPicker(id) {
+    setBusy('list'); setAdding(false);
+    try {
+      const r = await metaList(id);
+      setPick({ id, items: r.items, chosen: r.items.map((x) => x.key) });
+    } catch (e) { toast.error('Could not load your Pages', e.message); } finally { setBusy(''); }
+  }
+  async function finish() {
+    setBusy('finish');
+    try {
+      const r = await metaFinish(pick.id, pick.chosen);
+      toast.success(`${r.added} account${r.added === 1 ? '' : 's'} connected`, 'Posts to them now really go out.');
+      setPick(null);
+    } catch (e) { toast.error('Could not connect', e.message); } finally { setBusy(''); }
+  }
+  useEffect(() => {
+    const id = params.get('connect'), err = params.get('connect_error');
+    if (!id && !err) return;
+    setParams({}, { replace: true });
+    if (err) toast.error('Not connected', err); else openPicker(id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const queued = (id) => posts.filter((p) => ['scheduled', 'pending'].includes(p.status) && p.account_ids.includes(id)).length;
 
   async function remove(a) {
@@ -80,6 +119,7 @@ export default function Accounts() {
                   {a.mode === 'test' ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"><FlaskConical className="h-3 w-3" /> Test account</span>
                     : a.status === 'ok' ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"><ShieldCheck className="h-3 w-3" /> Connected</span>
                       : <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"><AlertTriangle className="h-3 w-3" /> Needs reconnecting</span>}
+                  {manager && a.mode === 'live' && a.status !== 'ok' && ['facebook', 'instagram'].includes(a.platform) && <button type="button" onClick={connectMeta} className="inline-flex items-center gap-1 rounded-full bg-brand-700 px-2 py-0.5 text-[11px] font-semibold text-white"><RefreshCw className="h-3 w-3" /> Reconnect</button>}
                   {queued(a.id) > 0 && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">{queued(a.id)} upcoming</span>}
                 </div>
               </div>
@@ -98,13 +138,14 @@ export default function Accounts() {
 
       <Card className="mt-6 p-5">
         <h2 className="font-bold">Platforms</h2>
-        <p className="mb-4 text-sm text-slate-500">Each platform must approve the app before real posting is switched on. Until then, accounts are added in test mode.</p>
+        <p className="mb-4 text-sm text-slate-500">Facebook and Instagram post for real once connected. The others work as test accounts until their update arrives. <Link to="/guides" className="font-semibold text-brand-700 dark:text-brand-300">Setup guides →</Link></p>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {PLATFORM_IDS.map((p) => (
             <div key={p} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 dark:border-white/10">
               <PlatformIcon platform={p} size={14} />
               <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{PLATFORMS[p].name}</p><p className="truncate text-xs text-slate-500">{PLATFORMS[p].what}</p></div>
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">TEST MODE</span>
+              {['facebook', 'instagram'].includes(p) ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">REAL POSTING</span>
+                : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">TEST MODE</span>}
             </div>
           ))}
         </div>
@@ -112,6 +153,13 @@ export default function Accounts() {
 
       <Modal open={adding} onClose={close} title={platform ? `Add ${PLATFORMS[platform].name} account` : 'Connect an account'}>
         {!platform ? (
+          <div className="space-y-4">
+          <button type="button" onClick={connectMeta} disabled={!!busy} className="flex w-full items-center gap-3 rounded-2xl border-2 border-brand-500 bg-brand-50 p-4 text-left transition hover:bg-brand-100 disabled:opacity-60 dark:bg-brand-500/10">
+            <span className="flex -space-x-1.5"><PlatformIcon platform="facebook" size={16} className="ring-2 ring-white" /><PlatformIcon platform="instagram" size={16} className="ring-2 ring-white" /></span>
+            <span className="flex-1"><span className="block font-bold">Facebook & Instagram</span><span className="block text-xs text-slate-600 dark:text-slate-300">Log in with Facebook once: pick your Pages and their Instagram accounts. Real posting.</span></span>
+            <Zap className="h-5 w-5 text-brand-700" />
+          </button>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Or add a test account</p>
           <div className="grid grid-cols-2 gap-2">
             {PLATFORM_IDS.map((p) => (
               <button type="button" key={p} onClick={() => setPlatform(p)} className={cx('flex items-center gap-2.5 rounded-xl border border-slate-200 p-3 text-left text-sm font-semibold transition hover:border-brand-300 hover:bg-brand-50 dark:border-white/10 dark:hover:bg-brand-500/10')}>
@@ -119,7 +167,29 @@ export default function Accounts() {
               </button>
             ))}
           </div>
+          <Link to="/guides" className="flex items-center gap-1.5 text-sm font-semibold text-brand-700 dark:text-brand-300"><BookOpen className="h-4 w-4" /> Setup guides for each platform</Link>
+          </div>
         ) : <AccountForm platform={platform} onDone={close} onBack={() => setPlatform(null)} />}
+      </Modal>
+      <Modal open={!!pick} onClose={() => setPick(null)} title="Choose accounts to connect"
+        footer={pick && <><Button variant="ghost" onClick={() => setPick(null)}>Cancel</Button><Button loading={busy === 'finish'} disabled={!pick.chosen.length} onClick={finish}>Connect {pick.chosen.length}</Button></>}>
+        {pick && (
+          <div className="space-y-2">
+            <p className="text-sm text-slate-500">These are the Pages and Instagram accounts you shared. Tick the ones this workspace should post to.</p>
+            {pick.items.map((x) => {
+              const on = pick.chosen.includes(x.key);
+              return (
+                <button type="button" key={x.key} aria-pressed={on} onClick={() => setPick({ ...pick, chosen: on ? pick.chosen.filter((k) => k !== x.key) : [...pick.chosen, x.key] })}
+                  className={cx('flex w-full items-center gap-3 rounded-xl border p-3 text-left transition', on ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/10' : 'border-slate-200 dark:border-white/10')}>
+                  <AccountAvatar account={x} size={36} />
+                  <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{x.name}</span><span className="block truncate text-xs text-slate-500">{x.platform === 'instagram' ? `Instagram ${x.handle} · linked to ${x.page_name}` : 'Facebook Page'}{x.already ? ' · already connected (will refresh)' : ''}</span></span>
+                  <span className={cx('flex h-5 w-5 items-center justify-center rounded-md border-2', on ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300')}>{on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}</span>
+                </button>
+              );
+            })}
+            {!pick.items.some((x) => x.platform === 'instagram') && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">No Instagram account came through. Make sure it's a Professional account linked to your Page, then connect again and tick it when Facebook asks.</p>}
+          </div>
+        )}
       </Modal>
       <Modal open={!!editing} onClose={close} title="Edit account">
         {editing && <AccountForm platform={editing.platform} account={editing} onDone={close} />}

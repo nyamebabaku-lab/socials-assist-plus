@@ -41,6 +41,13 @@ try {
 
   const past = new Date(Date.now() - 30e3).toISOString();
   const post = (await must(owner.from('posts').insert({ workspace_id: ws, caption: 'E2E now', account_ids: [acc.id], media_ids: [media.id], scheduled_at: past, status: 'scheduled' }).select()))[0];
+  // a "live" Facebook account with a fake (but properly encrypted) token: Facebook must reject it
+  const liveAcc = (await must(owner.from('accounts').insert({ workspace_id: ws, platform: 'facebook', name: 'E2E Live Page', mode: 'live', external_id: '100000000000001' }).select()))[0];
+  const k = await crypto.subtle.importKey('raw', Buffer.from(env.SOCIALSPLUS_TOKEN_KEY, 'base64'), 'AES-GCM', false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = Buffer.from(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode('FAKE-TOKEN-E2E')));
+  sql(`insert into socialsplus.account_tokens (account_id, access_token) values ('${liveAcc.id}', 'v1:${Buffer.from(iv).toString('base64')}:${ct.toString('base64')}')`);
+  const livePost = (await must(owner.from('posts').insert({ workspace_id: ws, caption: 'E2E live', account_ids: [liveAcc.id], scheduled_at: past, status: 'scheduled' }).select()))[0];
   const sp = (await must(staff.from('posts').insert({ workspace_id: ws, caption: 'E2E staff', account_ids: [acc.id], scheduled_at: past, status: 'scheduled' }).select()))[0];
   ok('staff post goes to approval', sp.status === 'pending', sp.status);
 
@@ -52,6 +59,22 @@ try {
   }
   const res = await must(owner.from('post_results').select('status').eq('post_id', post.id));
   ok('pg_cron publisher marked the post published (test mode)', st === 'published' && res[0]?.status === 'test', `${st} ${JSON.stringify(res)}`);
+  let ls = 'scheduled';
+  for (let i = 0; i < 30 && ['scheduled', 'publishing'].includes(ls); i++) {
+    ls = (await must(owner.from('posts').select('status').eq('id', livePost.id)))[0].status;
+    if (['scheduled', 'publishing'].includes(ls)) await new Promise((r) => setTimeout(r, 5000));
+  }
+  const lr = (await must(owner.from('post_results').select('status, error, tries').eq('post_id', livePost.id)))[0];
+  const la = (await must(owner.from('accounts').select('status').eq('id', liveAcc.id)))[0];
+  ok('live publishing: cron → queue → publisher → Facebook rejects fake login → account needs reconnecting', ls === 'failed' && lr?.status === 'failed' && /expired|Connect it again/i.test(lr.error) && la.status === 'expired', JSON.stringify({ ls, lr, la }));
+  ok('live publishing: tokens not readable by the app', !!(await owner.from('account_tokens').select('*')).error);
+  const pubCall = await fetch(`${URL}/functions/v1/socialsplus-publish`, { method: 'POST', body: '{}' });
+  ok("publisher refuses calls without the server secret", pubCall.status === 401, String(pubCall.status));
+  const cs = await owner.functions.invoke('socialsplus-connect', { body: { action: 'start', workspace_id: ws, return_to: 'https://nyamebabaku-lab.github.io/socials-assist-plus/' } });
+  const csBody = cs.error ? await cs.error.context.json().catch(() => ({})) : cs.data;
+  ok('connect: says "not set up yet" until the Meta app keys are added', (cs.error && csBody.setup === true) || !!csBody.url, JSON.stringify(csBody));
+  const cst = await staff.functions.invoke('socialsplus-connect', { body: { action: 'start', workspace_id: ws, return_to: 'https://nyamebabaku-lab.github.io/socials-assist-plus/' } });
+  ok('connect: staff cannot start it', !!cst.error);
   ok('staff post not published while pending', (await must(owner.from('posts').select('status').eq('id', sp.id)))[0].status === 'pending');
 
   const rv = await staff.rpc('review_post', { p_id: sp.id, p_ok: true });

@@ -16,6 +16,7 @@ import Team from './screens/Team';
 import Settings from './screens/Settings';
 import More from './screens/More';
 import Import from './screens/Import';
+import Guides from './screens/Guides';
 import { Mark } from './components/Logo';
 import { DEMO } from './config';
 
@@ -94,6 +95,7 @@ export default function App() {
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/more" element={<More />} />
                 <Route path="/import" element={<Import />} />
+                <Route path="/guides" element={<Guides />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Layout>

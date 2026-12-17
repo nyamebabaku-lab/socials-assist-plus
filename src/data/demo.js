@@ -16,6 +16,7 @@ export const DEMO_PEOPLE = [
 
 let db = null;
 let me = 'demo-ama';
+let metaWs = null;   // workspace of the pretend Facebook Login in progress
 const now = () => new Date().toISOString();
 const wait = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 const save = () => idbStorage.setItem(KEY, JSON.stringify(db));
@@ -305,6 +306,32 @@ export const demo = {
     db.media = db.media.filter((y) => y.id !== m.id); await save();
   },
 
+  // Pretend Facebook Login: the screen shows these Pages / Instagram accounts to pick from.
+  async metaStart(wsId) { await open(); mustManager(wsId); metaWs = wsId; return { demo: true, id: 'demo-meta' }; },
+  async metaList() {
+    await open();
+    const W = db.workspaces.find((w) => w.id === metaWs) || db.workspaces[0];
+    const base = W.name;
+    const items = [
+      { key: 'facebook:demo1', platform: 'facebook', external_id: 'demo1', name: base, handle: '', avatar: null, page_name: base },
+      { key: 'instagram:demo2', platform: 'instagram', external_id: 'demo2', name: base, handle: `@${base.toLowerCase().replace(/[^a-z0-9]/g, '')}`, avatar: null, page_name: base },
+      { key: 'facebook:demo3', platform: 'facebook', external_id: 'demo3', name: `${base} Deliveries`, handle: '', avatar: null, page_name: `${base} Deliveries` },
+    ];
+    return { items: items.map((x) => ({ ...x, already: db.accounts.some((a) => a.workspace_id === W.id && a.platform === x.platform && a.external_id === x.external_id) })) };
+  },
+  async metaFinish(_id, keys) {
+    const { items } = await demo.metaList();
+    const W = db.workspaces.find((w) => w.id === metaWs) || db.workspaces[0];
+    let added = 0;
+    for (const x of items.filter((i) => keys.includes(i.key))) {
+      const old = db.accounts.find((a) => a.workspace_id === W.id && a.platform === x.platform && a.external_id === x.external_id);
+      const row = { name: x.name, handle: x.handle, mode: 'live', status: 'ok', external_id: x.external_id, demo_connected: true, updated_at: now() };
+      if (old) Object.assign(old, row); else db.accounts.push({ id: uid(), workspace_id: W.id, platform: x.platform, avatar: null, created_at: now(), ...row });
+      added++;
+    }
+    await save();
+    return { added };
+  },
   async aiUsed(wsId) { await open(); return (db.aiUsage || []).filter((x) => x.ws === wsId && x.at.slice(0, 7) === now().slice(0, 7)).length; },
   async aiWrite(wsId, req) {
     await open(); mustMember(wsId);
@@ -350,7 +377,9 @@ export const demo = {
         const A = db.accounts.find((x) => x.id === a);
         if (!A || db.results.some((r) => r.post_id === p.id && r.account_id === a && r.status !== 'failed')) continue;
         db.results = db.results.filter((r) => !(r.post_id === p.id && r.account_id === a));
-        db.results.push({ id: uid(), post_id: p.id, workspace_id: p.workspace_id, account_id: a, platform: A.platform, status: A.mode === 'test' ? 'test' : 'failed', external_id: null, url: null, error: A.mode === 'test' ? null : 'Live publishing is not switched on yet', at: now() });
+        const ok = A.mode === 'test' || (A.demo_connected && A.status === 'ok');
+        const fakeUrl = A.platform === 'instagram' ? 'https://www.instagram.com/' : 'https://www.facebook.com/';
+        db.results.push({ id: uid(), post_id: p.id, workspace_id: p.workspace_id, account_id: a, platform: A.platform, status: A.mode === 'test' ? 'test' : ok ? 'published' : 'failed', external_id: null, url: ok && A.mode !== 'test' ? fakeUrl : null, error: ok ? null : 'The connection to this account has expired. Connect it again in Accounts.', at: now() });
       }
       p.status = outcome(db.results.filter((r) => r.post_id === p.id));
       alert(p, 'scheduled', null);

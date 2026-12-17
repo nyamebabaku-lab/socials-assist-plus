@@ -32,6 +32,20 @@ Facebook, Instagram, TikTok, YouTube, X, LinkedIn, Threads, Pinterest and Google
   Deploy: `npx supabase functions deploy socialsplus-ai --project-ref jepkzvunetajsgscoelv --use-api --yes`
 - The demo uses a template writer (no AI).
 
+## Stage 4: real posting (Facebook Pages + Instagram first)
+- Accounts → Connect account → "Facebook & Instagram": Facebook Login, pick Pages and their Instagram accounts.
+  Edge Function `socialsplus-connect` (deploy with `--no-verify-jwt`); Page tokens stored AES-GCM encrypted
+  (`SOCIALSPLUS_TOKEN_KEY`) in `account_tokens`, which the app can't read.
+- Publisher: `run_due()` queues live accounts in `post_results` (queued → processing → published/failed); cron then
+  calls `kick_publisher()`, which wakes Edge Function `socialsplus-publish` (`--no-verify-jwt`, checks
+  `SOCIALSPLUS_CRON_SECRET`; URL + secret also in `socialsplus.server_config`). Facebook: text, photo(s), video.
+  Instagram: picture, Reel, carousel (waits for processing across runs). Expired logins mark the account
+  "Needs reconnecting". New PNG/WebP uploads are converted to JPEG (Instagram only takes JPEG).
+- **Needs the Meta app** (see the in-app Setup guides, `/guides`): secrets `META_APP_ID`, `META_APP_SECRET`,
+  optional `META_CONFIG_ID`, `META_GRAPH_VERSION` (default v27.0). Redirect URI:
+  `https://jepkzvunetajsgscoelv.supabase.co/functions/v1/socialsplus-connect`
+- Other platforms: test accounts until their update (guides list what each needs).
+
 ## Code
 - `src/lib/` pure logic (platform rules, time zones, approval rules) — `npm test`
 - `src/data/live.js` (Supabase) and `src/data/demo.js` (on-device pretend server) have the same shape

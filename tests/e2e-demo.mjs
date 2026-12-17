@@ -176,7 +176,7 @@ await step('media: upload a picture', async () => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
   await page.locator('input[type=file]').setInputFiles({ name: 'dot.png', mimeType: 'image/png', buffer: png });
   await toast(/File added/);
-  await page.getByText('dot.png').waitFor();
+  await page.getByText('dot.jpg').waitFor();
   await shot('09-media');
 });
 
@@ -286,6 +286,34 @@ await step('settings: brand voice', async () => {
   await page.goto(`${URL}#/settings`);
   await page.getByText(/AI writer: brand voice/).waitFor();
   await page.getByText(/AI requests this month/).waitFor();
+});
+
+await step('connect Facebook & Instagram (demo login), post goes out for real', async () => {
+  await viewAs('Ama Owusu');
+  await page.goto(`${URL}#/accounts`);
+  await page.getByRole('button', { name: /Connect account/ }).click();
+  await page.getByRole('button', { name: /Facebook & Instagram/ }).click();
+  await page.getByText('Choose accounts to connect').waitFor();
+  await shot('19-connect-pick');
+  await page.getByRole('button', { name: /^Connect 3$/ }).click();
+  await toast(/3 accounts connected/);
+  await page.getByText('Connected').first().waitFor();
+  await page.goto(`${URL}#/compose`);
+  await page.locator('button[aria-pressed]').filter({ has: page.locator('svg[aria-label="Facebook"]') }).filter({ hasText: 'Deliveries' }).click();
+  await page.getByPlaceholder(/What do you want to say/).fill('Live demo post to a connected Page');
+  await page.getByRole('button', { name: /Post now/ }).click();
+  await toast(/Posting now/);
+  await page.goto(`${URL}#/posts?tab=sent`);
+  await page.getByText('Live demo post to a connected Page').first().click();
+  await page.getByText(/^Published$/).first().waitFor({ timeout: 20000 });
+  await page.keyboard.press('Escape');
+});
+
+await step('setup guides', async () => {
+  await page.goto(`${URL}#/guides`);
+  await page.getByText('Facebook Pages + Instagram').waitFor();
+  await page.getByText('jepkzvunetajsgscoelv.supabase.co/functions/v1/socialsplus-connect').waitFor();
+  await shot('20-guides');
 });
 
 // ---------------------------------------------------------------- phone
