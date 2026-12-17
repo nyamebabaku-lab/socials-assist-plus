@@ -6,6 +6,7 @@ import { useUi, closePost } from '../data/ui';
 import { Modal, Button, StatusPill, MediaThumb, AccountAvatar, Textarea, PlatformIcon } from '../components/ui';
 import { toast } from '../components/toast';
 import { canEdit, canManage, isSent } from '../lib/posts';
+import PostPreviews from '../components/Preview';
 import { PLATFORMS } from '../lib/platforms';
 import { fmtWhen } from '../lib/time';
 
@@ -93,6 +94,11 @@ export default function PostView() {
               ))}
             </div>
           )}
+
+          <details className="group rounded-xl border border-slate-200 p-3 dark:border-white/10">
+            <summary className="cursor-pointer text-sm font-semibold text-brand-700 dark:text-brand-300">Preview on each platform</summary>
+            <PostPreviews className="mt-3 max-w-sm" post={post} accounts={accounts} media={media} />
+          </details>
 
           <div>
             <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">Accounts</p>

@@ -12,7 +12,7 @@ import { fromZoned, zoned } from '../lib/time';
 
 export const api = DEMO ? demo : live;
 
-const emptyWs = () => ({ workspace: null, me: null, members: [], inviteCode: '', accounts: [], media: [], posts: [], results: [] });
+const emptyWs = () => ({ workspace: null, me: null, members: [], inviteCode: '', accounts: [], media: [], posts: [], results: [], notifications: [] });
 const KEEP = ['session', 'workspaces', 'wsId', 'prefs', ...Object.keys(emptyWs())];
 
 export const useStore = create(
@@ -149,6 +149,16 @@ export async function movePost(post, ymd) {
     upsertLocal('posts', before);
     throw e;
   }
+}
+export async function reviewMany(ids, ok, note) { const n = await call(() => api.reviewMany(ids, ok, note)); await refresh(); return n; }
+export async function deleteMany(ids) { const n = await call(() => api.deleteMany(ids)); await refresh(); return n; }
+export async function importPosts(items, opts) { const n = await call(() => api.importPosts(get().wsId, items, opts)); await refresh(); return n; }
+export async function undoImport(batch) { const n = await call(() => api.undoImport(batch)); await refresh(); return n; }
+export async function readNotifications(ids) {
+  if (!ids.length) return;
+  const at = new Date().toISOString();
+  set({ notifications: get().notifications.map((n) => (ids.includes(n.id) && !n.read_at ? { ...n, read_at: at } : n)) });
+  try { await api.readNotifications(ids); } catch { /* shown as read here; the server catches up next time */ }
 }
 export async function reviewPost(id, ok, note) { await call(() => api.review(id, ok, note)); await refresh(); }
 export async function retryPost(id) { await call(() => api.retry(id)); await refresh(); }

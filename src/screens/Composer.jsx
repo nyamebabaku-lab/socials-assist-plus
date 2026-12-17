@@ -4,6 +4,7 @@ import { ImagePlus, X, Send, CalendarClock, FileText, AlertTriangle, AlertCircle
 import { useStore, savePost, deletePost } from '../data/store';
 import { Button, Card, Field, Input, Textarea, MediaThumb, AccountAvatar, PlatformIcon, Empty, cx } from '../components/ui';
 import MediaPicker, { UploadButton } from '../components/MediaPicker';
+import PostPreviews from '../components/Preview';
 import { toast } from '../components/toast';
 import { PLATFORMS, checkPost, charCount, textFor } from '../lib/platforms';
 import { canEdit, canManage, saveMode, isSent } from '../lib/posts';
@@ -236,6 +237,11 @@ export default function Composer() {
               </div>
               {mode === 'submit' && <p className="text-xs text-slate-500">Your posts are checked by a manager before they go out.</p>}
             </div>
+          </Card>
+
+          <Card className="p-4 sm:p-5">
+            <h2 className="mb-3 font-bold">Preview</h2>
+            <PostPreviews post={draft} accounts={accounts} media={media} />
           </Card>
 
           <Card className="p-4 sm:p-5">

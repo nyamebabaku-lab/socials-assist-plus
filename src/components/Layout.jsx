@@ -1,17 +1,19 @@
 import { useState } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
-import { Home, CalendarDays, ListChecks, Image, AtSign, Users, Settings, Plus, ChevronsUpDown, Check, LayoutGrid, WifiOff, Loader2, FlaskConical } from 'lucide-react';
+import { Home, CalendarDays, ListChecks, Image, AtSign, Users, Settings, Plus, ChevronsUpDown, Check, LayoutGrid, WifiOff, Loader2, FlaskConical, FileSpreadsheet } from 'lucide-react';
 import Logo, { Mark } from './Logo';
 import { cx, Modal, Button, Avatar } from './ui';
 import { useStore, switchWorkspace } from '../data/store';
 import { DEMO } from '../config';
 import { canManage, ROLES } from '../lib/posts';
 import PostView from '../screens/PostView';
+import Bell from './Bell';
 
 const NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays },
   { to: '/posts', label: 'Posts', icon: ListChecks },
+  { to: '/import', label: 'Bulk import', icon: FileSpreadsheet },
   { to: '/media', label: 'Media library', icon: Image },
   { to: '/accounts', label: 'Accounts', icon: AtSign },
   { to: '/team', label: 'Team', icon: Users, manager: true },
@@ -60,7 +62,7 @@ export default function Layout({ children }) {
     <div className="min-h-screen lg:pl-64">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200/70 bg-white px-4 py-5 lg:flex dark:border-white/5 dark:bg-ink-900">
-        <Link to="/" className="mb-5 px-1"><Logo /></Link>
+        <div className="mb-5 flex items-center justify-between pl-1"><Link to="/"><Logo /></Link><Bell /></div>
         <WorkspaceSwitcher />
         <Link to="/compose" className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-sun-400 font-bold text-ink-950 shadow-sun transition hover:bg-sun-300 active:translate-y-px"><Plus className="h-5 w-5" strokeWidth={2.75} /> Create post</Link>
         <nav className="mt-5 flex-1 space-y-0.5">
@@ -84,7 +86,7 @@ export default function Layout({ children }) {
         <Link to="/" aria-label="Home"><Mark size={30} /></Link>
         <div className="min-w-0 flex-1"><WorkspaceSwitcher compact /></div>
         {loading && <Loader2 className="h-4 w-4 animate-spin text-slate-400" />}
-        <Link to="/settings" className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5" aria-label="Settings"><Settings className="h-5 w-5" /></Link>
+        <Bell />
       </header>
 
       {DEMO && <div className="flex items-center justify-center gap-2 bg-ink-900 px-3 py-1.5 text-center text-xs font-semibold text-white"><FlaskConical className="h-3.5 w-3.5 text-sun-300" /> Demo — nothing is really posted. Viewing as {me?.name} ({ROLES[me?.role]?.label}). <Link to="/settings" className="text-sun-300 underline">Switch</Link></div>}

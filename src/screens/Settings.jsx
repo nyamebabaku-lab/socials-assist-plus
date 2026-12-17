@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LogOut, Moon, Sun, Monitor, Trash2, DoorOpen, Plus, RotateCcw, KeyRound } from 'lucide-react';
 import { useStore, updateWorkspace, deleteWorkspace, removeMember, signOut, setPrefs, viewAs, boot } from '../data/store';
-import { Card, Button, Field, Input, Select, Segmented, Avatar, cx } from '../components/ui';
+import { Card, Button, Field, Input, Select, Segmented, Avatar, Toggle, cx } from '../components/ui';
 import { toast } from '../components/toast';
 import { TIMEZONES } from '../lib/time';
 import { canManage, ROLES } from '../lib/posts';
@@ -55,6 +55,24 @@ export default function Settings() {
           </Field>
           {manager && <Button loading={busy === 'ws'} disabled={!name.trim() || (name === workspace.name && tz === workspace.timezone)} onClick={run('ws', async () => { await updateWorkspace({ name: name.trim(), timezone: tz }); toast.success('Saved'); })}>Save</Button>}
         </div>
+      </Card>
+
+      <Card className="p-5">
+        <h2 className="mb-1 font-bold">Alerts</h2>
+        <p className="mb-2 text-sm text-slate-500">The bell shows when posts need approval, are approved or sent back, or don't go out.</p>
+        <Toggle
+          checked={!!prefs.deviceAlerts && typeof Notification !== 'undefined' && Notification.permission === 'granted'}
+          onChange={async (v) => {
+            if (!v) return setPrefs({ deviceAlerts: false });
+            if (typeof Notification === 'undefined') return toast.error('This browser can\'t show alerts');
+            const p = await Notification.requestPermission();
+            if (p !== 'granted') return toast.error('Alerts are blocked', 'Allow notifications for this site in your browser settings.');
+            setPrefs({ deviceAlerts: true });
+            toast.success('Alerts on', 'You\'ll get a pop-up while the app is open.');
+          }}
+          label="Pop-up alerts on this device"
+          sub="Shows a notice even when the app is in the background (while it's open). Full phone alerts come with the Android app."
+        />
       </Card>
 
       <Card className="p-5">

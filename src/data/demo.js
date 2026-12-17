@@ -88,13 +88,37 @@ function seed() {
       { workspace_id: W2, ...DEMO_PEOPLE[0], needs_approval: false, status: 'active', created_at: at(-20, '09:00') },
     ],
     accounts, media, posts, results,
+    notifications: [
+      ...posts.filter((p) => p.status === 'pending').flatMap((p) => ['demo-ama', 'demo-kofi'].map((u) => ({ id: uid(), workspace_id: W, user_id: u, kind: 'pending', post_id: p.id, title: 'Esi Boateng sent a post for approval', body: short(p.caption), read_at: null, created_at: at(-1, '15:00') }))),
+      ...posts.filter((p) => p.status === 'partial').map((p) => ({ id: uid(), workspace_id: W, user_id: 'demo-ama', kind: 'failed', post_id: p.id, title: 'A post only partly went out', body: short(p.caption), read_at: null, created_at: p.scheduled_at })),
+      ...posts.filter((p) => p.status === 'rejected').map((p) => ({ id: uid(), workspace_id: W, user_id: 'demo-esi', kind: 'rejected', post_id: p.id, title: 'Your post was sent back', body: p.review_note, read_at: null, created_at: at(-1, '10:00') })),
+    ],
   };
+}
+
+const short = (t) => (t.length > 80 ? `${t.slice(0, 77)}…` : t || '(no text)');
+/** Same alerts the server's post_alerts trigger makes. */
+function alert(p, oldStatus, actor) {
+  if (oldStatus === p.status) return;
+  const W = p.workspace_id;
+  const name = (u) => db.members.find((m) => m.workspace_id === W && m.user_id === u)?.name || 'Someone';
+  const push = (user_id, kind, title, body) => db.notifications.push({ id: uid(), workspace_id: W, user_id, kind, post_id: p.id, title, body, read_at: null, created_at: now() });
+  const managers = (skip) => db.members.filter((m) => m.workspace_id === W && m.status === 'active' && m.role !== 'staff' && m.user_id !== skip).map((m) => m.user_id);
+  if (p.status === 'pending' && !p.import_batch) managers(p.created_by).forEach((u) => push(u, 'pending', `${name(p.created_by)} sent a post for approval`, short(p.caption)));
+  else if (oldStatus === 'pending' && p.status === 'scheduled' && p.created_by !== actor) push(p.created_by, 'approved', 'Your post was approved', short(p.caption));
+  else if (p.status === 'rejected' && p.created_by !== actor) push(p.created_by, 'rejected', 'Your post was sent back', p.review_note || short(p.caption));
+  else if (p.status === 'failed' || p.status === 'partial') {
+    const t = p.status === 'failed' ? 'didn\'t go out' : 'only partly went out';
+    managers(p.created_by).forEach((u) => push(u, 'failed', `A post ${t}`, short(p.caption)));
+    if (p.created_by) push(p.created_by, 'failed', `Your post ${t}`, short(p.caption));
+  }
 }
 
 async function open() {
   if (db) return db;
   try { db = JSON.parse((await idbStorage.getItem(KEY)) || 'null'); } catch { db = null; }
   if (!db?.workspaces) { db = seed(); await save(); }
+  db.notifications ||= [];
   return db;
 }
 const member = (wsId, userId = me) => db.members.find((m) => m.workspace_id === wsId && m.user_id === userId && m.status === 'active');
@@ -145,7 +169,7 @@ export const demo = {
   async load(wsId, userId) {
     await open(); await wait(60);
     const meRow = member(wsId, userId) || null;
-    if (!meRow) return { workspace: null, members: [], me: null, inviteCode: '', accounts: [], media: [], posts: [], results: [] };
+    if (!meRow) return { workspace: null, members: [], me: null, inviteCode: '', accounts: [], media: [], posts: [], results: [], notifications: [] };
     const f = (list) => list.filter((x) => x.workspace_id === wsId);
     return {
       workspace: db.workspaces.find((w) => w.id === wsId) || null,
@@ -153,6 +177,7 @@ export const demo = {
       me: meRow,
       inviteCode: meRow.role === 'staff' ? '' : db.secrets[wsId],
       accounts: f(db.accounts), media: f(db.media).sort((a, b) => b.created_at.localeCompare(a.created_at)), posts: f(db.posts), results: f(db.results),
+      notifications: f(db.notifications).filter((n) => n.user_id === userId).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 60),
     };
   },
 
@@ -164,8 +189,10 @@ export const demo = {
     const defaults = old ? {} : { overrides: {}, media_ids: [], account_ids: [], review_note: '', caption: '', status: 'draft', scheduled_at: null };   // only for new posts
     const next = applyRules(m, old, { ...defaults, ...row, workspace_id: wsId });
     next.updated_at = now();
+    const was = old?.status;
     if (old) Object.assign(old, next);
     else db.posts.push({ ...next, id: row.id || uid(), created_at: now() });
+    alert(old || db.posts[db.posts.length - 1], was, me);
     await save();
     return { ...(old || db.posts[db.posts.length - 1]) };
   },
@@ -185,6 +212,7 @@ export const demo = {
     mustManager(p.workspace_id);
     if (p.status !== 'pending') throw new Error('This post is not waiting for approval');
     Object.assign(p, ok ? { status: 'scheduled', review_note: '', approved_by: me, approved_at: now() } : { status: 'rejected', review_note: note || '' }, { updated_at: now() });
+    alert(p, 'pending', me);
     await save();
   },
   async retry(id) {
@@ -197,6 +225,54 @@ export const demo = {
     p.scheduled_at = new Date(Math.max(Date.parse(p.scheduled_at || now()), Date.now())).toISOString();
     await save();
     await demo.runDue();
+  },
+
+  async reviewMany(ids, ok, note) {
+    let n = 0;
+    for (const id of ids) if (db.posts.find((p) => p.id === id)?.status === 'pending') { await demo.review(id, ok, note); n++; }
+    return n;
+  },
+  async deleteMany(ids) {
+    let n = 0;
+    for (const id of ids) { try { await demo.deletePost(id); n++; } catch { /* not allowed: skip */ } }
+    return n;
+  },
+  async importPosts(wsId, items, { batch, status, onProgress }) {
+    await open();
+    const m = mustMember(wsId);
+    const byUrl = {};
+    for (const it of items) for (const r of it.mediaRefs) {
+      if (r.id || byUrl[r.ref] || !/^https?:/i.test(r.ref)) continue;
+      const row = { id: uid(), workspace_id: wsId, kind: r.kind, url: r.ref, path: null, name: r.name, size: 0, width: null, height: null, created_by: me, created_at: now() };
+      db.media.push(row); byUrl[r.ref] = row.id;
+    }
+    let n = 0;
+    for (const it of items) {
+      const row = applyRules(m, null, { caption: it.caption, overrides: it.overrides || {}, label: it.label || '', media_ids: it.mediaRefs.map((r) => r.id || byUrl[r.ref]).filter(Boolean), account_ids: it.account_ids, scheduled_at: it.scheduled_at, status, review_note: '', workspace_id: wsId, import_batch: batch });
+      db.posts.push({ ...row, id: uid(), created_at: now(), updated_at: now() });
+      if (++n % 50 === 0) { onProgress?.(n, items.length); await wait(30); }
+    }
+    const pend = db.posts.filter((p) => p.import_batch === batch && p.status === 'pending').length;
+    if (pend) {
+      const who = db.members.find((x) => x.workspace_id === wsId && x.user_id === me)?.name || 'Someone';
+      db.members.filter((x) => x.workspace_id === wsId && x.role !== 'staff' && x.user_id !== me).forEach((x) => db.notifications.push({ id: uid(), workspace_id: wsId, user_id: x.user_id, kind: 'import', post_id: null, title: `${who} imported ${pend} posts for approval`, body: 'Open Posts → Need approval to check them.', read_at: null, created_at: now() }));
+    }
+    onProgress?.(n, items.length);
+    await save();
+    return n;
+  },
+  async undoImport(batch) {
+    await open();
+    const gone = db.posts.filter((p) => p.import_batch === batch && !SENT.includes(p.status)).map((p) => p.id);
+    db.posts = db.posts.filter((p) => !gone.includes(p.id));
+    db.results = db.results.filter((r) => !gone.includes(r.post_id));
+    await save();
+    return gone.length;
+  },
+  async readNotifications(ids) {
+    await open();
+    for (const n of db.notifications) if (ids.includes(n.id) && !n.read_at) n.read_at = now();
+    await save();
   },
 
   async addAccount(wsId, row) {
@@ -263,6 +339,7 @@ export const demo = {
         db.results.push({ id: uid(), post_id: p.id, workspace_id: p.workspace_id, account_id: a, platform: A.platform, status: A.mode === 'test' ? 'test' : 'failed', external_id: null, url: null, error: A.mode === 'test' ? null : 'Live publishing is not switched on yet', at: now() });
       }
       p.status = outcome(db.results.filter((r) => r.post_id === p.id));
+      alert(p, 'scheduled', null);
       p.published_at = p.status === 'failed' ? null : now();
     }
     if (due.length) await save();

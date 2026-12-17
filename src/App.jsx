@@ -15,6 +15,7 @@ import Accounts from './screens/Accounts';
 import Team from './screens/Team';
 import Settings from './screens/Settings';
 import More from './screens/More';
+import Import from './screens/Import';
 import { Mark } from './components/Logo';
 import { DEMO } from './config';
 
@@ -41,11 +42,28 @@ function useAutoRefresh(active) {
   }, [active]);
 }
 
+/** Pops up new alerts as device notifications (while the app is open or in the background), if switched on. */
+let seenUntil = null;
+function useDeviceAlerts() {
+  const { notifications, prefs } = useStore();
+  useEffect(() => {
+    const newest = notifications.reduce((a, n) => (n.created_at > a ? n.created_at : a), '');
+    if (seenUntil == null) { seenUntil = newest; return; }   // don't pop old ones on start
+    const fresh = notifications.filter((n) => !n.read_at && n.created_at > seenUntil);
+    if (newest > seenUntil) seenUntil = newest;
+    if (!prefs.deviceAlerts || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    for (const n of fresh.slice(0, 3)) {
+      try { new Notification(n.title, { body: n.body, icon: 'icon-192.png', tag: n.id }); } catch { /* some phones only allow this from a service worker */ }
+    }
+  }, [notifications, prefs.deviceAlerts]);
+}
+
 export default function App() {
   const { hydrated, booted, session, wsId, me } = useStore();
   useTheme();
   useEffect(() => { if (hydrated) boot(); }, [hydrated]);
   useAutoRefresh(!!(session && wsId));
+  useDeviceAlerts();
 
   if (!hydrated || (!booted && !session)) {
     return <div className="flex min-h-screen flex-col items-center justify-center gap-4"><Mark size={56} /><Loader2 className="h-5 w-5 animate-spin text-brand-500" /></div>;
@@ -75,6 +93,7 @@ export default function App() {
                 <Route path="/team" element={<Team />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/more" element={<More />} />
+                <Route path="/import" element={<Import />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Layout>

@@ -6,6 +6,7 @@ import { PGlite } from '@electric-sql/pglite';
 
 const sql = readFileSync(new URL('../supabase/migrations/0001_socialsplus.sql', import.meta.url), 'utf8')
   .split('-- ------------------------------------------------------------------ STORAGE (Supabase only)')[0];
+const sql3 = readFileSync(new URL('../supabase/migrations/0003_stage2.sql', import.meta.url), 'utf8');
 
 const db = new PGlite();
 const U = { owner: '00000000-0000-0000-0000-000000000001', mgr: '00000000-0000-0000-0000-000000000002', staff: '00000000-0000-0000-0000-000000000003', free: '00000000-0000-0000-0000-000000000004', out: '00000000-0000-0000-0000-000000000005' };
@@ -19,6 +20,7 @@ await db.exec(`
   insert into auth.users values ${Object.entries(U).map(([k, v]) => `('${v}', '${k}@x.com')`).join(',')};
 `);
 await db.exec(sql);
+await db.exec(sql3);
 
 /** Runs as a signed-in user (or as the server when who is null). */
 async function as(who, q, params) {
@@ -125,6 +127,51 @@ test('publisher: test accounts publish, live ones fail for now, retry works', as
   assert.equal((await as('owner', 'select status from socialsplus.posts where id = $1', [mix]))[0].status, 'partial');
   assert.equal((await as('owner', `select current_setting('socialsplus.server', true) s`))[0].s, '', 'server flag is cleared');
   assert.equal((await as('out', 'select * from socialsplus.post_results')).length, 0);
+});
+
+test('alerts: approval requests, decisions and failures reach the right people', async () => {
+  await as(null, 'delete from socialsplus.notifications');
+  const p = await addPost('staff', 'scheduled');
+  const forMgr = await as('mgr', 'select kind, title from socialsplus.notifications');
+  assert.deepEqual(forMgr.map((n) => n.kind), ['pending']);
+  assert.match(forMgr[0].title, /staff sent a post for approval/);
+  assert.equal((await as('owner', 'select * from socialsplus.notifications')).length, 1);
+  assert.equal((await as('staff', 'select * from socialsplus.notifications')).length, 0, 'the writer is not told about their own post');
+  assert.equal((await as('free', 'select * from socialsplus.notifications')).length, 0, 'other staff are not told');
+  await as('mgr', `select socialsplus.review_post($1, false, 'Add the price')`, [p.id]);
+  const back = await as('staff', 'select kind, body from socialsplus.notifications');
+  assert.deepEqual(back, [{ kind: 'rejected', body: 'Add the price' }]);
+  await as('staff', `update socialsplus.posts set status = 'scheduled' where id = $1`, [p.id]);
+  await as('owner', 'select socialsplus.review_post($1, true)', [p.id]);
+  assert.deepEqual((await as('staff', 'select kind from socialsplus.notifications order by created_at, kind')).map((n) => n.kind).sort(), ['approved', 'rejected']);
+  // only your own alerts; mark read
+  await as('mgr', 'update socialsplus.notifications set read_at = now()');
+  assert.equal((await as(null, 'select count(*)::int n from socialsplus.notifications where read_at is not null'))[0].n, 2, 'manager marked only their own 2 as read');
+  // a failure tells the writer and the managers
+  await as(null, 'delete from socialsplus.notifications');
+  const live = (await as('owner', `insert into socialsplus.accounts (workspace_id, platform, name, mode) values ($1, 'linkedin', 'Live one', 'live') returning id`, [ws]))[0].id;
+  const f = await addPost('free', 'scheduled', [live]);
+  await as(null, `update socialsplus.posts set scheduled_at = now() - interval '1 minute' where id = $1`, [f.id]);
+  await as(null, 'select socialsplus.run_due()');
+  const fails = await as(null, 'select user_id from socialsplus.notifications where kind = $1 order by user_id', ['failed']);
+  assert.deepEqual(fails.map((r) => r.user_id), [U.owner, U.mgr, U.free]);
+});
+
+test('imports: one summary alert; review many at once; undo by batch', async () => {
+  await as(null, 'delete from socialsplus.notifications');
+  const batch = '11111111-1111-1111-1111-111111111111';
+  const ids = [];
+  for (let i = 0; i < 3; i++) ids.push((await as('staff', `insert into socialsplus.posts (workspace_id, caption, account_ids, scheduled_at, status, import_batch) values ($1, $2, $3, now() + interval '1 day', 'scheduled', $4) returning id`, [ws, `Row ${i}`, [accA], batch]))[0].id);
+  assert.equal((await as('mgr', 'select * from socialsplus.notifications')).length, 0, 'no alert per imported row');
+  await as('staff', 'select socialsplus.notify_import($1)', [batch]);
+  const n = await as('mgr', 'select kind, title from socialsplus.notifications');
+  assert.deepEqual(n.map((x) => x.kind), ['import']);
+  assert.match(n[0].title, /imported 3 posts/);
+  await fails(as('staff', 'select socialsplus.review_many($1, true)', [ids]), /Only a manager/);
+  assert.equal((await as('mgr', 'select socialsplus.review_many($1, true) n', [ids.slice(0, 2)]))[0].n, 2);
+  const st = await as('staff', 'select status from socialsplus.posts where import_batch = $1 order by caption', [batch]);
+  assert.deepEqual(st.map((r) => r.status), ['scheduled', 'scheduled', 'pending']);
+  assert.equal((await as('staff', 'delete from socialsplus.posts where import_batch = $1 returning id', [batch])).length, 3, 'writer can undo their own import');
 });
 
 test('team rules', async () => {

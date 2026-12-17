@@ -185,6 +185,80 @@ await step('workspace switch', async () => {
   await page.getByRole('button', { name: /Asante Bakery.*Workspace/ }).click();
   await page.getByRole('dialog').getByText('Kumasi Fitness Club').click();
   await page.getByRole('heading', { name: 'Kumasi Fitness Club' }).waitFor();
+  await page.getByRole('button', { name: /Kumasi Fitness Club.*Workspace/ }).click();
+  await page.getByRole('dialog').getByText('Asante Bakery').click();
+  await page.getByRole('heading', { name: 'Asante Bakery' }).waitFor();
+});
+
+await step('bulk import: the real 190-post Publer file', async () => {
+  await viewAs('Ama Owusu');
+  await page.goto(`${URL}#/import`);
+  await page.locator('input[type=file]').setInputFiles('/home/BrandsME/projects/social-schedule/out/publer-import-ready.csv');
+  await page.getByText(/publer-import-ready\.csv/).waitFor();
+  const ready = Number((await page.getByText(/^\d+ ready/).first().innerText()).match(/\d+/)[0]);
+  if (ready < 185) throw new Error(`only ${ready} rows ready`);
+  await page.getByText(/Not sent to YouTube/).first().waitFor();
+  await shot('14-import-check');
+  await page.getByRole('button', { name: new RegExp(`Schedule ${ready} posts`) }).click();
+  await toast(/posts imported/);
+  await page.getByText('Past imports').waitFor();
+  await page.goto(`${URL}#/calendar`);
+  await page.getByText(/Meet FCF Tonic|Ladies, meet FCF|Meet Living Bitters/).first().waitFor({ timeout: 10000 }).catch(() => {});
+  await shot('15-calendar-after-import');
+});
+
+await step('undo the import', async () => {
+  await page.goto(`${URL}#/import`);
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: /Undo/ }).first().click();
+  await toast(/posts removed/);
+});
+
+await step('previews show per platform', async () => {
+  await page.goto(`${URL}#/compose`);
+  await acc('Instagram').click();
+  await acc('X').click();
+  await page.getByPlaceholder(/What do you want to say/).fill('A long caption that goes past the Instagram fold so we can see the more link working properly here, yes, quite long indeed for this test #bread');
+  await page.getByRole('button', { name: 'Library' }).click();
+  await page.getByRole('dialog').locator('button.aspect-square').first().click();
+  await page.getByRole('button', { name: /Use 1 file/ }).click();
+  await page.getByText('Preview', { exact: true }).waitFor();
+  await page.getByText('… more').first().waitFor();
+  await page.locator('button[title="X"]').click();
+  await page.getByText(/asantebakery · Just now|@asantebakery · /).first().waitFor();
+  await page.getByText('Preview', { exact: true }).scrollIntoViewIfNeeded();
+  await shot('16-preview');
+});
+
+await step('alerts: staff submits → manager gets an alert → approves many at once', async () => {
+  await page.goto(`${URL}#/team`);   // turn approval back on for Esi
+  await page.getByText('Invite code').waitFor();
+  await page.getByRole('switch').first().click();
+  await toast(/approv/);
+  await viewAs('Esi Boateng');
+  await page.goto(`${URL}#/compose`);
+  await acc('Facebook').click();
+  await page.getByPlaceholder(/What do you want to say/).fill('Alert test post');
+  await page.getByRole('button', { name: /Send for approval/ }).first().click();
+  await toast(/Sent for approval/);
+  await viewAs('Kofi Mensah');
+  await page.goto(URL);
+  await page.getByRole('button', { name: /Alerts, \d+ new/ }).first().click();
+  await page.getByText('Esi Boateng sent a post for approval').first().waitFor();
+  await shot('17-alerts');
+  await page.getByText(/Alert test post/).first().click();
+  await page.getByRole('button', { name: /^Approve$/ }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.goto(`${URL}#/posts?tab=pending`);
+  await page.getByRole('button', { name: /^Select$/ }).click();
+  await page.getByRole('button', { name: /^Select all$/ }).click();
+  await page.getByRole('button', { name: /Approve \d+/ }).click();
+  await toast(/approved/);
+  await viewAs('Esi Boateng');
+  await page.goto(URL);
+  await page.getByRole('button', { name: /Alerts, \d+ new/ }).first().click();
+  await page.getByText('Your post was approved').first().waitFor();
+  await page.keyboard.press('Escape');
 });
 
 // ---------------------------------------------------------------- phone

@@ -58,6 +58,27 @@ try {
   await must(owner.rpc('review_post', { p_id: sp.id, p_ok: false, p_note: 'fix' }));
   ok('only a manager can review', !!rv.error && (await must(staff.from('posts').select('status').eq('id', sp.id)))[0].status === 'rejected');
 
+  // alerts
+  const ownerNotes = await must(owner.from('notifications').select('kind, post_id'));
+  const staffNotes = await must(staff.from('notifications').select('id, kind, post_id, user_id'));
+  ok('alerts: manager told of pending post, staff told it was sent back', ownerNotes.some((n) => n.kind === 'pending' && n.post_id === sp.id) && staffNotes.some((n) => n.kind === 'rejected' && n.post_id === sp.id), JSON.stringify([ownerNotes, staffNotes]));
+  ok('alerts: each person sees only their own', staffNotes.every((n) => n.kind !== 'pending'));
+  await must(staff.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', staffNotes[0].id));
+  ok('alerts: mark as read', !!(await must(staff.from('notifications').select('read_at').eq('id', staffNotes[0].id)))[0].read_at);
+
+  // bulk import by staff → one summary alert → manager approves all → undo
+  const batch = crypto.randomUUID();
+  const later = new Date(Date.now() + 864e5).toISOString();
+  await must(staff.from('posts').insert([1, 2, 3].map((i) => ({ workspace_id: ws, caption: `E2E import ${i}`, account_ids: [acc.id], scheduled_at: later, status: 'scheduled', import_batch: batch, label: 'E2E' }))));
+  await must(staff.rpc('notify_import', { p_batch: batch }));
+  const imp = await must(owner.from('notifications').select('kind, title').in('kind', ['import', 'pending']));
+  ok('import: posts wait for approval, one summary alert (not one per post)', imp.filter((n) => n.kind === 'import').length === 1 && imp.filter((n) => n.kind === 'pending').length === 1, JSON.stringify(imp));
+  const ids = (await must(owner.from('posts').select('id').eq('import_batch', batch))).map((p) => p.id);
+  const n = await must(owner.rpc('review_many', { p_ids: ids, p_ok: true, p_note: '' }));
+  ok('bulk approve', n === 3 && (await must(owner.from('posts').select('status').eq('import_batch', batch))).every((p) => p.status === 'scheduled'), String(n));
+  const gone = await must(owner.from('posts').delete().eq('import_batch', batch).not('status', 'in', '(publishing,published,partial)').select('id'));
+  ok('undo import', gone.length === 3);
+
   const edit = await owner.from('posts').update({ caption: 'changed' }).eq('id', post.id);
   ok('published post is locked', /gone out/.test(edit.error?.message || ''), edit.error?.message);
   ok('outsider reads no posts', (await must(outsider.from('posts').select('id'))).length === 0);

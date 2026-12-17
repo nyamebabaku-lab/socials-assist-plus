@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Image, AtSign, Users, Settings, ListChecks } from 'lucide-react';
+import { Image, AtSign, Users, Settings, ListChecks, FileSpreadsheet } from 'lucide-react';
 import { useStore } from '../data/store';
 import { Card } from '../components/ui';
 import { canManage } from '../lib/posts';
@@ -7,6 +7,7 @@ import { canManage } from '../lib/posts';
 export default function More() {
   const me = useStore((s) => s.me);
   const items = [
+    ['/import', 'Bulk import', 'Schedule many posts from a spreadsheet', FileSpreadsheet],
     ['/media', 'Media library', 'Pictures and videos', Image],
     ['/accounts', 'Accounts', 'Your connected social accounts', AtSign],
     canManage(me) && ['/team', 'Team', 'Staff, roles and approvals', Users],

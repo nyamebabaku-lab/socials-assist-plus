@@ -16,7 +16,7 @@ async function all(q) {
     if (rows.length < 1000) return out;
   }
 }
-const POST_FIELDS = ['caption', 'overrides', 'media_ids', 'account_ids', 'scheduled_at', 'status', 'review_note'];
+const POST_FIELDS = ['caption', 'overrides', 'media_ids', 'account_ids', 'scheduled_at', 'status', 'review_note', 'label'];
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
 
 export const live = {
@@ -57,10 +57,11 @@ export const live = {
       all(() => supabase.from('posts').select('*').eq('workspace_id', wsId).order('scheduled_at', { nullsFirst: false }).order('id')),
       all(() => supabase.from('post_results').select('*').eq('workspace_id', wsId).order('at').order('id')),
     ]);
+    const notifications = await must(supabase.from('notifications').select('*').eq('workspace_id', wsId).eq('user_id', userId).order('created_at', { ascending: false }).limit(60));
     const me = members.find((m) => m.user_id === userId) || null;
     let inviteCode = '';
     if (me && me.role !== 'staff') inviteCode = (await must(supabase.from('workspace_secrets').select('invite_code').eq('workspace_id', wsId)))[0]?.invite_code || '';
-    return { workspace: ws[0] || null, members, me, inviteCode, accounts, media, posts, results };
+    return { workspace: ws[0] || null, members, me, inviteCode, accounts, media, posts, results, notifications };
   },
 
   async savePost(wsId, row) {
@@ -74,6 +75,44 @@ export const live = {
   },
   review: (id, ok, note) => must(supabase.rpc('review_post', { p_id: id, p_ok: ok, p_note: note || '' })),
   retry: (id) => must(supabase.rpc('retry_post', { p_id: id })),
+
+  reviewMany: (ids, ok, note) => must(supabase.rpc('review_many', { p_ids: ids, p_ok: ok, p_note: note || '' })),
+  async deleteMany(ids) {
+    let n = 0;
+    for (let i = 0; i < ids.length; i += 100) n += (await must(supabase.from('posts').delete().in('id', ids.slice(i, i + 100)).select('id'))).length;
+    return n;
+  },
+
+  /**
+   * Saves imported rows as posts in one batch. items: [{ caption, scheduled_at, account_ids, mediaRefs, overrides, label }].
+   * Web links not yet in the library are added to it. Returns the number of posts made.
+   */
+  async importPosts(wsId, items, { batch, status, onProgress }) {
+    const urls = [...new Set(items.flatMap((it) => it.mediaRefs.filter((m) => !m.id && /^https?:/i.test(m.ref)).map((m) => m.ref)))];
+    const ids = {};
+    for (let i = 0; i < urls.length; i += 100) {
+      const chunk = urls.slice(i, i + 100).map((u) => { const r = items.flatMap((it) => it.mediaRefs).find((m) => m.ref === u); return { workspace_id: wsId, kind: r.kind, url: u, path: null, name: r.name.slice(0, 200), size: 0 }; });
+      for (const m of await must(supabase.from('media').insert(chunk).select('id, url'))) ids[m.url] = m.id;
+    }
+    const rows = items.map((it) => ({
+      id: uid(), workspace_id: wsId, caption: it.caption, overrides: it.overrides || {}, label: it.label || '',
+      media_ids: it.mediaRefs.map((m) => m.id || ids[m.ref]).filter(Boolean), account_ids: it.account_ids,
+      scheduled_at: it.scheduled_at, status, import_batch: batch,
+    }));
+    let done = 0;
+    for (let i = 0; i < rows.length; i += 50) {
+      await must(supabase.from('posts').insert(rows.slice(i, i + 50)));
+      done += Math.min(50, rows.length - i);
+      onProgress?.(done, rows.length);
+    }
+    await supabase.rpc('notify_import', { p_batch: batch });
+    return done;
+  },
+  async undoImport(batch) {
+    const r = await must(supabase.from('posts').delete().eq('import_batch', batch).not('status', 'in', '(publishing,published,partial)').select('id'));
+    return r.length;
+  },
+  readNotifications: (ids) => must(supabase.from('notifications').update({ read_at: new Date().toISOString() }).in('id', ids).is('read_at', null)),
 
   addAccount: async (wsId, row) => (await must(supabase.from('accounts').insert({ workspace_id: wsId, ...pick(row, ['platform', 'name', 'handle', 'avatar', 'mode']) }).select()))[0],
   updateAccount: async (id, patch) => (await must(supabase.from('accounts').update(pick(patch, ['name', 'handle', 'avatar'])).eq('id', id).select()))[0],
