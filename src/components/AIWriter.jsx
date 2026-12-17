@@ -41,7 +41,7 @@ export default function AIWriter({ open, onClose, platforms, currentText, onUse 
 
   return (
     <Modal open={open} onClose={onClose} wide title={<span className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-sun-500" /> Write with AI</span>}
-      footer={<p className="mr-auto text-xs text-slate-500">{DEMO ? 'Demo: sample text from templates. The real app uses Claude AI. ' : 'Written by Claude AI. Check facts and prices before posting. '}{left != null && <b>{left} of {usage.limit} AI requests left this month.</b>}</p>}>
+      footer={<p className="mr-auto text-xs text-slate-500">{DEMO ? 'Demo: sample text from templates. The real app uses AI. ' : 'Written by AI. Check facts and prices before posting. '}{left != null && <b>{left} of {usage.limit} AI requests left this month.</b>}</p>}>
       <div className="space-y-4">
         <Segmented value={mode} onChange={(v) => { setMode(v); setOptions([]); setErr(''); }} options={[{ value: 'write', label: 'Write new' }, { value: 'improve', label: 'Improve my text' }]} />
 

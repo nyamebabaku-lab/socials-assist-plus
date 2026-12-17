@@ -1,7 +1,8 @@
 // Socials Assist Plus AI caption writer (Claude). Any active member of the workspace can use it, up to the
 // workspace's monthly limit. Input: { workspace_id, mode: 'write'|'improve', brief?, text?, action?, platforms[],
 // tone?, language?, length?, emojis?, hashtags?, count? }. Returns { options: [...], used, limit }.
-// Secrets: ANTHROPIC_API_KEY (required), SOCIALSPLUS_AI_MODEL (optional, default claude-opus-5-5).
+// Secrets: GEMINI_API_KEY (free Google AI Studio key) and/or ANTHROPIC_API_KEY. Gemini is used when its key is set
+// (or AI_PROVIDER=gemini), else Claude. Optional: GEMINI_MODEL, SOCIALSPLUS_AI_MODEL (Claude model).
 import Anthropic from 'npm:@anthropic-ai/sdk';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -74,8 +75,12 @@ Deno.serve(async (req) => {
     const { data: used } = await admin.rpc('ai_used', { ws: wsId });
     if ((used ?? 0) >= ws.ai_monthly_limit) return json({ error: `This workspace has used all ${ws.ai_monthly_limit} AI requests for this month.`, used, limit: ws.ai_monthly_limit }, 429);
 
-    const key = Deno.env.get('ANTHROPIC_API_KEY');
-    if (!key) return json({ error: 'The AI writer is not switched on yet.' }, 503);
+    const claudeKey = (Deno.env.get('ANTHROPIC_API_KEY') || '').trim();
+    const geminiKey = (Deno.env.get('GEMINI_API_KEY') || '').trim();
+    const hasClaude = claudeKey.startsWith('sk-ant-');
+    const hasGemini = geminiKey.length > 20;
+    const provider = Deno.env.get('AI_PROVIDER') === 'claude' && hasClaude ? 'claude' : hasGemini ? 'gemini' : hasClaude ? 'claude' : '';
+    if (!provider) return json({ error: 'The AI writer is not switched on yet.' }, 503);
 
     const mode = body.mode === 'improve' ? 'improve' : 'write';
     const platforms = (Array.isArray(body.platforms) ? body.platforms : []).filter((p: string) => PLATFORMS[p]).slice(0, 9);
@@ -102,7 +107,14 @@ Deno.serve(async (req) => {
         : `Rewrite this post. ${ACTIONS[body.action] || clip(body.action, 300) || 'Improve it.'} Give ${count} options. Put any hashtags already in the text into the hashtags list instead.\n\nThe post:\n${text}`,
     ].filter(Boolean).join('\n\n');
 
-    const client = new Anthropic({ apiKey: key });
+    let out: { options?: unknown[] };
+    let usedModel = '', tokensIn = 0, tokensOut = 0;
+    if (provider === 'gemini') {
+      const g = await askGemini(geminiKey, system, lines);
+      if ('error' in g) return json({ error: g.error }, g.status);
+      out = g.out; usedModel = g.model; tokensIn = g.tokensIn; tokensOut = g.tokensOut;
+    } else {
+    const client = new Anthropic({ apiKey: claudeKey });
     const model = Deno.env.get('SOCIALSPLUS_AI_MODEL') || 'claude-opus-5-5';
     const base = {
       model, max_tokens: 8000, system,
@@ -120,8 +132,10 @@ Deno.serve(async (req) => {
     if (msg.stop_reason === 'refusal') return json({ error: 'The AI would not write this one. Try different wording.' }, 422);
     if (msg.stop_reason === 'max_tokens') return json({ error: 'The answer was too long. Try a shorter brief.' }, 502);
     const textBlock = msg.content.find((b: { type: string }) => b.type === 'text') as { text: string } | undefined;
-    const out = JSON.parse(textBlock?.text || '{}');
-    const options = (out.options || []).slice(0, 4).map((o: { caption: string; hashtags: string[]; title: string; platform_texts: { platform: string; text: string }[] }) => ({
+    out = JSON.parse(textBlock?.text || '{}');
+    usedModel = msg.model; tokensIn = msg.usage?.input_tokens ?? 0; tokensOut = msg.usage?.output_tokens ?? 0;
+    }
+    const options = ((out.options || []) as never[]).slice(0, 4).map((o: { caption: string; hashtags: string[]; title: string; platform_texts: { platform: string; text: string }[] }) => ({
       caption: String(o.caption || '').trim(),
       hashtags: (o.hashtags || []).map((h) => `#${String(h).replace(/^#+/, '').replace(/\s+/g, '')}`).filter((h) => h.length > 1).slice(0, 30),
       title: String(o.title || '').slice(0, 100),
@@ -129,7 +143,7 @@ Deno.serve(async (req) => {
     })).filter((o: { caption: string }) => o.caption);
     if (!options.length) return json({ error: 'The AI gave no usable text. Please try again.' }, 502);
 
-    await admin.from('ai_usage').insert({ workspace_id: wsId, user_id: u.user.id, kind: mode, model: msg.model, input_tokens: msg.usage?.input_tokens ?? 0, output_tokens: msg.usage?.output_tokens ?? 0 });
+    await admin.from('ai_usage').insert({ workspace_id: wsId, user_id: u.user.id, kind: mode, model: usedModel, input_tokens: tokensIn, output_tokens: tokensOut });
     return json({ options, used: (used ?? 0) + 1, limit: ws.ai_monthly_limit });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return json({ error: 'The AI is busy. Try again in a minute.' }, 429);
@@ -138,3 +152,46 @@ Deno.serve(async (req) => {
     return json({ error: (e as Error).message || 'Something went wrong' }, 500);
   }
 });
+
+// ---------------------------------------------------------------- Gemini (free tier from Google AI Studio)
+// Google renames models often, so try a few: the first one that exists is used.
+const GEMINI_MODELS = () => [...new Set([Deno.env.get('GEMINI_MODEL'), 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash'].filter(Boolean) as string[])];
+const JSON_RULES = `Reply with ONLY a JSON object, no markdown, in exactly this shape:
+{"options":[{"caption":"main text WITHOUT hashtags","hashtags":["#Tag"],"title":"video/pin title or empty string","platform_texts":[{"platform":"x","text":"complete text for that platform"}]}]}
+platform must be one of: ${Object.keys(PLATFORMS).join(', ')}. Use an empty array when no platform needs its own text.`;
+
+function parseJson(t: string) {
+  const s = t.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+  try { return JSON.parse(s); } catch { /* try the outer braces */ }
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  return a >= 0 && b > a ? JSON.parse(s.slice(a, b + 1)) : null;
+}
+
+async function askGemini(key: string, system: string, prompt: string) {
+  const headers = { 'x-goog-api-key': key, 'Content-Type': 'application/json' };
+  let last = '';
+  for (const model of GEMINI_MODELS()) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: `${system}\n\n${JSON_RULES}` }] },
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.9, maxOutputTokens: 8192 },
+      }),
+    });
+    const body = await r.json().catch(() => ({}));
+    if (r.status === 404 || (r.status === 400 && /not found|not supported|unknown name/i.test(body?.error?.message || ''))) { last = body?.error?.message || `${model} not found`; continue; }
+    if (r.status === 400 && /api key/i.test(body?.error?.message || '')) return { error: 'The AI key is not working. Tell the app owner.', status: 503 };
+    if (r.status === 401 || r.status === 403) return { error: 'The AI key is not working. Tell the app owner.', status: 503 };
+    if (r.status === 429) return { error: 'The free AI is busy (too many requests). Try again in a minute.', status: 429 };
+    if (!r.ok) return { error: 'The AI service had a problem. Please try again.', status: 502 };
+    const cand = body.candidates?.[0];
+    if (!cand || cand.finishReason === 'SAFETY' || body.promptFeedback?.blockReason) return { error: 'The AI would not write this one. Try different wording.', status: 422 };
+    const text = (cand.content?.parts || []).filter((p: { text?: string; thought?: boolean }) => p.text && !p.thought).map((p: { text: string }) => p.text).join('');
+    const out = parseJson(text);
+    if (!out?.options) return { error: 'The AI gave no usable text. Please try again.', status: 502 };
+    return { out, model, tokensIn: body.usageMetadata?.promptTokenCount ?? 0, tokensOut: body.usageMetadata?.candidatesTokenCount ?? 0 };
+  }
+  console.error('no Gemini model available', last);
+  return { error: 'The AI model is not available right now. Tell the app owner.', status: 502 };
+}

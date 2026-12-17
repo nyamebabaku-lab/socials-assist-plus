@@ -25,8 +25,10 @@ Facebook, Instagram, TikTok, YouTube, X, LinkedIn, Threads, Pinterest and Google
   call to action…). Fits each chosen platform (own short text for X, titles for YouTube/Pinterest).
 - Settings → Brand voice: business details and style the AI uses every time. 300 AI requests per workspace a month
   (`workspaces.ai_monthly_limit`, changed only with SQL).
-- Edge Function `supabase/functions/socialsplus-ai` calls Claude (`claude-opus-5-5`, low effort). **Needs the secret
-  `ANTHROPIC_API_KEY`**; until it is set the writer says "not switched on yet". Optional `SOCIALSPLUS_AI_MODEL`.
+- Edge Function `supabase/functions/socialsplus-ai`. **Free option: secret `GEMINI_API_KEY`** (Google AI Studio key,
+  no card; free-tier content may be used by Google to improve its products; tries `GEMINI_MODEL`, then current
+  flash models). **Paid option: `ANTHROPIC_API_KEY`** (Claude `claude-opus-5-5`); used when it's the only key or
+  `AI_PROVIDER=claude`. With no valid key the writer says "not switched on yet".
   Deploy: `npx supabase functions deploy socialsplus-ai --project-ref jepkzvunetajsgscoelv --use-api --yes`
 - The demo uses a template writer (no AI).
 
