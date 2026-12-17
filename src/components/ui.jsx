@@ -10,9 +10,10 @@ export const cx = (...a) => a.filter(Boolean).join(' ');
 
 export function Button({ variant = 'primary', size = 'md', className, loading, children, ...p }) {
   const v = {
-    primary: 'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800 shadow-sm shadow-brand-600/20',
+    primary: 'bg-brand-700 text-white hover:bg-brand-800 active:bg-brand-900 shadow-sm shadow-brand-700/20',
+    sun: 'bg-sun-400 text-ink-950 hover:bg-sun-300 shadow-sun',
     dark: 'bg-ink-900 text-white hover:bg-ink-800 dark:bg-white dark:text-ink-900',
-    soft: 'bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-200 dark:hover:bg-brand-500/25',
+    soft: 'bg-brand-50 text-brand-800 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-200 dark:hover:bg-brand-500/25',
     ghost: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5',
     outline: 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-transparent dark:text-slate-200 dark:hover:bg-white/5',
     danger: 'bg-rose-600 text-white hover:bg-rose-700',
@@ -28,7 +29,7 @@ export function Button({ variant = 'primary', size = 'md', className, loading, c
 }
 
 export const Card = ({ className, children, ...p }) => (
-  <div className={cx('rounded-2xl border border-slate-200/70 bg-white shadow-soft dark:border-white/5 dark:bg-ink-900', className)} {...p}>{children}</div>
+  <div className={cx('rounded-2xl border border-slate-200/80 bg-white shadow-soft dark:border-white/[.06] dark:bg-ink-900', className)} {...p}>{children}</div>
 );
 
 export function Field({ label, hint, error, children, className, right }) {
@@ -41,7 +42,7 @@ export function Field({ label, hint, error, children, className, right }) {
     </label>
   );
 }
-export const inputCls = 'w-full min-w-0 h-11 rounded-xl border border-slate-200 bg-white px-3 text-[15px] text-slate-900 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 dark:border-white/10 dark:bg-ink-950 dark:text-white';
+export const inputCls = 'w-full min-w-0 h-11 rounded-xl border border-slate-200 bg-white px-3 text-[15px] text-slate-900 outline-none transition focus:border-brand-600 focus:ring-4 focus:ring-brand-500/20 dark:border-white/10 dark:bg-ink-950 dark:text-white';
 export const Input = ({ className, ...p }) => <input className={cx(inputCls, className)} {...p} />;
 export const Select = ({ className, children, ...p }) => <select className={cx(inputCls, 'pr-8', className)} {...p}>{children}</select>;
 export const Textarea = ({ className, ...p }) => <textarea className={cx(inputCls, 'h-auto min-h-[80px] py-2.5 leading-relaxed', className)} {...p} />;
@@ -99,7 +100,7 @@ export const StatusPill = ({ status, className }) => {
 
 export const Avatar = ({ name, src, className }) => (
   src ? <img src={src} alt="" className={cx('h-10 w-10 shrink-0 rounded-full object-cover', className)} />
-    : <span className={cx('inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-coral-400 text-sm font-bold text-white', className)}>{initials(name)}</span>
+    : <span className={cx('inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-800 text-sm font-bold text-white', className)}>{initials(name)}</span>
 );
 
 /** The platform's mark in its colour. size in px. */
@@ -176,7 +177,7 @@ export function Toggle({ checked, onChange, label, sub, disabled }) {
         <span className="block text-sm font-semibold text-slate-800 dark:text-slate-100">{label}</span>
         {sub && <span className="block text-xs text-slate-500">{sub}</span>}
       </span>
-      <span className={cx('relative h-6 w-11 shrink-0 rounded-full transition', checked ? 'bg-brand-600' : 'bg-slate-300 dark:bg-slate-600')}>
+      <span className={cx('relative h-6 w-11 shrink-0 rounded-full transition', checked ? 'bg-brand-700' : 'bg-slate-300 dark:bg-slate-600')}>
         <span className={cx('absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all', checked ? 'left-[22px]' : 'left-0.5')} />
       </span>
     </button>

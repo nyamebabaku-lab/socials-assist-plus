@@ -9,6 +9,13 @@ import { PLATFORMS, checkPost, charCount, textFor } from '../lib/platforms';
 import { canEdit, canManage, saveMode, isSent } from '../lib/posts';
 import { zoned, fromZoned, nextHour, addDays, todayYmd, fmtWhen } from '../lib/time';
 
+/** Numbered section title. */
+const Step = ({ n, children }) => (
+  <h2 className="flex items-center gap-2.5 font-bold text-ink-900 dark:text-white">
+    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-xs font-extrabold text-brand-800 dark:bg-brand-500/20 dark:text-brand-200">{n}</span>{children}
+  </h2>
+);
+
 export default function Composer() {
   const { id } = useParams();
   const [params] = useSearchParams();
@@ -39,7 +46,7 @@ export default function Composer() {
   const [busy, setBusy] = useState('');
   const up = (p) => setF((s) => ({ ...s, ...p }));
 
-  if (id && !existing) return <Empty icon={FileText} title="This post was deleted or can't be found"><Link to="/posts" className="font-semibold text-brand-600">Back to posts</Link></Empty>;
+  if (id && !existing) return <Empty icon={FileText} title="This post was deleted or can't be found"><Link to="/posts" className="font-semibold text-brand-700">Back to posts</Link></Empty>;
   if (existing && !canEdit(me, existing)) {
     return (
       <Card className="mx-auto mt-8 max-w-md p-6 text-center">
@@ -103,7 +110,7 @@ export default function Composer() {
   ];
 
   return (
-    <div>
+    <div className="pb-20 lg:pb-0">
       <div className="mb-5 flex items-center gap-2">
         <button type="button" onClick={() => nav(-1)} className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5" aria-label="Back"><ArrowLeft className="h-5 w-5" /></button>
         <h1 className="flex-1 text-2xl font-extrabold tracking-tight">{existing ? 'Edit post' : copyOf ? 'Copy of post' : 'Create post'}</h1>
@@ -121,8 +128,8 @@ export default function Composer() {
           {/* 1. Where */}
           <Card className="p-4 sm:p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-bold">Post to</h2>
-              {accounts.length > 1 && <button type="button" className="text-sm font-semibold text-brand-600" onClick={() => up({ account_ids: f.account_ids.length === accounts.length ? [] : accounts.map((a) => a.id) })}>{f.account_ids.length === accounts.length ? 'Clear' : 'Select all'}</button>}
+              <Step n={1}>Post to</Step>
+              {accounts.length > 1 && <button type="button" className="text-sm font-semibold text-brand-700" onClick={() => up({ account_ids: f.account_ids.length === accounts.length ? [] : accounts.map((a) => a.id) })}>{f.account_ids.length === accounts.length ? 'Clear' : 'Select all'}</button>}
             </div>
             {accounts.length ? (
               <div className="flex flex-wrap gap-2">
@@ -138,7 +145,7 @@ export default function Composer() {
               </div>
             ) : (
               <div className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-white/5 dark:text-slate-300">
-                No accounts connected yet. {canManage(me) ? <Link to="/accounts" className="font-semibold text-brand-600"><AtSign className="inline h-4 w-4" /> Connect accounts</Link> : 'Ask a manager to connect them.'}
+                No accounts connected yet. {canManage(me) ? <Link to="/accounts" className="font-semibold text-brand-700"><AtSign className="inline h-4 w-4" /> Connect accounts</Link> : 'Ask a manager to connect them.'}
               </div>
             )}
           </Card>
@@ -146,7 +153,7 @@ export default function Composer() {
           {/* 2. Text */}
           <Card className="p-4 sm:p-5">
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="font-bold">Text</h2>
+              <Step n={2}>Text</Step>
               {tightest && <span className={cx('text-xs font-semibold', charCount(f.caption) > PLATFORMS[tightest].limit ? 'text-rose-600' : 'text-slate-400')}>{charCount(f.caption)} / {PLATFORMS[tightest].limit.toLocaleString()} ({PLATFORMS[tightest].name})</span>}
             </div>
             <Textarea value={f.caption} onChange={(e) => up({ caption: e.target.value })} rows={6} placeholder="What do you want to say? Add hashtags like #Kumasi" className="min-h-[150px] text-base" />
@@ -158,7 +165,7 @@ export default function Composer() {
                     const has = f.overrides[p]?.caption || f.overrides[p]?.title;
                     const bad = issues.some((i) => i.platform === p && i.level === 'error');
                     return (
-                      <button type="button" key={p} onClick={() => setCustom(custom === p ? null : p)} className={cx('flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold', custom === p ? 'border-brand-500 bg-brand-600 text-white' : 'border-slate-200 dark:border-white/10')}>
+                      <button type="button" key={p} onClick={() => setCustom(custom === p ? null : p)} className={cx('flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold', custom === p ? 'border-brand-500 bg-brand-700 text-white' : 'border-slate-200 dark:border-white/10')}>
                         <PlatformIcon platform={p} size={9} /> {PLATFORMS[p].name}
                         {bad ? <AlertCircle className="h-3.5 w-3.5 text-rose-500" /> : has ? <CheckCircle2 className={cx('h-3.5 w-3.5', custom === p ? 'text-white' : 'text-emerald-500')} /> : null}
                       </button>
@@ -175,7 +182,7 @@ export default function Composer() {
                     <Field label={`Text for ${PLATFORMS[custom].name}`} right={<span className={cx('text-xs', charCount(textFor(draft, custom)) > PLATFORMS[custom].limit ? 'font-bold text-rose-600' : 'text-slate-400')}>{charCount(textFor(draft, custom))} / {PLATFORMS[custom].limit.toLocaleString()}</span>}>
                       <Textarea rows={4} value={f.overrides[custom]?.caption || ''} onChange={(e) => setOverride(custom, 'caption', e.target.value)} placeholder={f.caption || 'Same as the main text'} />
                     </Field>
-                    {f.overrides[custom]?.caption && <button type="button" className="text-xs font-semibold text-brand-600" onClick={() => setOverride(custom, 'caption', '')}>Use the main text again</button>}
+                    {f.overrides[custom]?.caption && <button type="button" className="text-xs font-semibold text-brand-700" onClick={() => setOverride(custom, 'caption', '')}>Use the main text again</button>}
                   </div>
                 )}
                 {!custom && platforms.some((p) => PLATFORMS[p].title) && <p className="mt-2 text-xs text-slate-500">Tip: tap {platforms.filter((p) => PLATFORMS[p].title).map((p) => PLATFORMS[p].name).join(' or ')} to add its title.</p>}
@@ -186,7 +193,7 @@ export default function Composer() {
           {/* 3. Media */}
           <Card className="p-4 sm:p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-bold">Pictures & videos</h2>
+              <Step n={3}>Pictures & videos</Step>
               <span className="text-xs text-slate-400">{files.length} added</span>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -209,7 +216,7 @@ export default function Composer() {
         {/* Right: when + checks */}
         <div className="space-y-5 lg:sticky lg:top-6 lg:self-start">
           <Card className="p-4 sm:p-5">
-            <h2 className="mb-3 font-bold">When</h2>
+            <div className="mb-3"><Step n={4}>When</Step></div>
             <div className="grid grid-cols-2 gap-2">
               <Input type="date" value={f.date} min={todayYmd(tz)} onChange={(e) => e.target.value && up({ date: e.target.value })} aria-label="Date" />
               <Input type="time" value={f.time} onChange={(e) => e.target.value && up({ time: e.target.value })} aria-label="Time" />
@@ -248,6 +255,16 @@ export default function Composer() {
                 )}
             {chosen.some((a) => a.mode === 'test') && <p className="mt-3 rounded-xl bg-amber-50 p-2.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">Test accounts: the post is marked as published but nothing is sent yet. Real posting is switched on when each platform approves the app.</p>}
           </Card>
+        </div>
+      </div>
+      {/* Phone: keep the main action in reach */}
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-slate-200/80 bg-white/95 px-4 py-2.5 backdrop-blur lg:hidden dark:border-white/5 dark:bg-ink-900/95">
+        <div className="mx-auto flex max-w-xl items-center gap-3">
+          <div className="min-w-0 flex-1 text-xs">
+            <p className={cx('truncate font-semibold', past ? 'text-rose-600' : 'text-ink-900 dark:text-white')}>{past ? 'That time has passed' : fmtWhen(when, tz)}</p>
+            <p className={cx('truncate', errors.length ? 'text-rose-600' : 'text-slate-500')}>{!f.account_ids.length ? 'No accounts chosen' : errors.length ? `${errors.length} problem${errors.length > 1 ? 's' : ''} to fix` : `${f.account_ids.length} account${f.account_ids.length > 1 ? 's' : ''} · ready`}</p>
+          </div>
+          <Button loading={busy === 'schedule'} disabled={!!busy} onClick={() => save('schedule')}><CalendarClock className="h-4 w-4" /> {mode === 'submit' ? 'Send for approval' : 'Schedule'}</Button>
         </div>
       </div>
       <MediaPicker key={picker ? 'open' : 'shut'} open={picker} onClose={() => setPicker(false)} selected={f.media_ids} onChoose={(ids) => up({ media_ids: ids })} />

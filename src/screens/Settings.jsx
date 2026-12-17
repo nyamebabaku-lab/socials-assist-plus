@@ -10,7 +10,7 @@ import { DEMO } from '../config';
 import { api } from '../data/store';
 import { DEMO_PEOPLE } from '../data/demo';
 
-const COLORS = ['#7c3aed', '#f43f5e', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#6366f1', '#111827'];
+const COLORS = ['#0f766e', '#f59e0b', '#0284c7', '#16a34a', '#e11d48', '#7c3aed', '#db2777', '#0f172a'];
 
 export default function Settings() {
   const { workspace, me, session, prefs } = useStore();

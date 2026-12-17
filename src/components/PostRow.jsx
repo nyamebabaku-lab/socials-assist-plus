@@ -23,7 +23,7 @@ export default function PostRow({ post, showAuthor, className, right }) {
   const author = members.find((x) => x.user_id === post.created_by);
   return (
     <button type="button" onClick={() => openPost(post.id)} className={cx('flex w-full items-start gap-3 rounded-2xl p-3 text-left transition hover:bg-slate-50 dark:hover:bg-white/5', className)}>
-      {m ? <MediaThumb m={m} className="h-14 w-14 shrink-0" /> : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-100 to-coral-400/20 text-lg font-extrabold text-brand-600 dark:from-brand-500/20 dark:to-coral-500/10">Aa</span>}
+      {m ? <MediaThumb m={m} className="h-14 w-14 shrink-0" /> : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-50 to-sun-100 text-lg font-extrabold text-brand-700 dark:from-brand-500/20 dark:to-sun-500/10">Aa</span>}
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-sm font-medium text-slate-800 dark:text-slate-100">{post.caption || <i className="text-slate-400">No text</i>}</span>
         <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">

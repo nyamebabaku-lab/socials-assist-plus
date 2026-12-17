@@ -33,9 +33,10 @@ export default function Team() {
       </div>
 
       <Card className="overflow-hidden">
-        <div className="bg-gradient-to-r from-brand-600 to-coral-500 p-5 text-white">
+        <div className="relative overflow-hidden bg-gradient-to-br from-brand-900 to-brand-700 p-5 text-white">
+          <div className="pointer-events-none absolute -right-10 -top-14 h-44 w-44 rounded-full bg-brand-300/25 blur-2xl" />
           <p className="text-sm font-semibold text-white/80">Invite code</p>
-          <p className="mt-1 font-mono text-4xl font-extrabold tracking-[.3em]">{inviteCode || '······'}</p>
+          <p className="relative mt-1 font-mono text-4xl font-extrabold tracking-[.3em] text-sun-300">{inviteCode || '······'}</p>
           <p className="mt-2 text-sm text-white/80">New people create an account, choose <b>Join with a code</b> and enter this. They join as staff whose posts need approval — you can change that below.</p>
         </div>
         <div className="flex flex-wrap gap-2 p-4">

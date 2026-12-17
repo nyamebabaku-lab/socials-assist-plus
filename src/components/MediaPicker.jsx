@@ -57,7 +57,7 @@ export default function MediaPicker({ open, onClose, selected = [], onChoose }) 
             return (
               <button type="button" key={m.id} onClick={() => toggle(m.id)} className={cx('relative aspect-square overflow-hidden rounded-xl ring-2 transition', n >= 0 ? 'ring-brand-500' : 'ring-transparent hover:ring-slate-300')}>
                 <MediaThumb m={m} className="h-full w-full" />
-                <span className={cx('absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold', n >= 0 ? 'bg-brand-600 text-white' : 'bg-white/80 text-transparent ring-1 ring-slate-300')}>{n >= 0 ? n + 1 : <Check className="h-3 w-3" />}</span>
+                <span className={cx('absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold', n >= 0 ? 'bg-brand-700 text-white' : 'bg-white/80 text-transparent ring-1 ring-slate-300')}>{n >= 0 ? n + 1 : <Check className="h-3 w-3" />}</span>
               </button>
             );
           })}

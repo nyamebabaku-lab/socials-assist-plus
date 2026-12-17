@@ -20,7 +20,7 @@ export default function More() {
         {items.map(([to, t, s, Icon]) => (
           <Link key={to} to={to}>
             <Card className="flex items-center gap-3 p-4 transition hover:border-brand-200">
-              <span className="rounded-xl bg-brand-50 p-2.5 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300"><Icon className="h-5 w-5" /></span>
+              <span className="rounded-xl bg-brand-50 p-2.5 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300"><Icon className="h-5 w-5" /></span>
               <span><span className="block font-bold">{t}</span><span className="block text-xs text-slate-500">{s}</span></span>
             </Card>
           </Link>

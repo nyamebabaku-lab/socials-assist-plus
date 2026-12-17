@@ -79,8 +79,8 @@ function seed() {
   }
   return {
     workspaces: [
-      { id: W, name: 'Asante Bakery', timezone: TZ, color: '#7c3aed', created_by: 'demo-ama', created_at: at(-30, '09:00'), updated_at: now() },
-      { id: W2, name: 'Kumasi Fitness Club', timezone: TZ, color: '#f43f5e', created_by: 'demo-ama', created_at: at(-20, '09:00'), updated_at: now() },
+      { id: W, name: 'Asante Bakery', timezone: TZ, color: '#0f766e', created_by: 'demo-ama', created_at: at(-30, '09:00'), updated_at: now() },
+      { id: W2, name: 'Kumasi Fitness Club', timezone: TZ, color: '#f59e0b', created_by: 'demo-ama', created_at: at(-20, '09:00'), updated_at: now() },
     ],
     secrets: { [W]: 'BAKE24', [W2]: 'FIT777' },
     members: [
@@ -123,7 +123,7 @@ export const demo = {
   async createWorkspace(name, myName, tz) {
     await open(); await wait();
     const id = uid();
-    db.workspaces.push({ id, name: name.trim(), timezone: tz || TZ, color: '#7c3aed', created_by: me, created_at: now(), updated_at: now() });
+    db.workspaces.push({ id, name: name.trim(), timezone: tz || TZ, color: '#0f766e', created_by: me, created_at: now(), updated_at: now() });
     db.secrets[id] = Math.random().toString(36).slice(2, 8).toUpperCase();
     const p = DEMO_PEOPLE.find((x) => x.user_id === me);
     db.members.push({ workspace_id: id, user_id: me, name: myName || p?.name || '', email: p?.email || '', role: 'owner', needs_approval: false, status: 'active', created_at: now() });

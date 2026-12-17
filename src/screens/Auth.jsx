@@ -28,14 +28,15 @@ export default function Auth() {
   }
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="relative hidden overflow-hidden bg-gradient-to-br from-ink-950 via-brand-900 to-coral-600 p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-white/5" />
-        <div className="relative"><span className="rounded-2xl bg-white px-3 py-2"><Logo sub={false} /></span></div>
+      <div className="relative hidden overflow-hidden bg-gradient-to-br from-ink-950 via-brand-900 to-brand-700 p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-brand-400/20 blur-3xl" />
+        <div className="absolute inset-0 opacity-[.06] [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:20px_20px]" />
+        <div className="relative"><Logo light /></div>
         <div className="relative space-y-6">
-          <h1 className="max-w-md text-4xl font-extrabold leading-tight">Your social media, planned and posted for you.</h1>
+          <h1 className="max-w-md text-4xl font-extrabold leading-tight">Your social media, <span className="text-sun-300">planned and posted</span> for you.</h1>
           <div className="space-y-4">
             {POINTS.map(([Icon, t, s]) => (
-              <div key={t} className="flex gap-3"><span className="rounded-xl bg-white/10 p-2"><Icon className="h-5 w-5" /></span><div><p className="font-bold">{t}</p><p className="text-sm text-white/70">{s}</p></div></div>
+              <div key={t} className="flex gap-3"><span className="rounded-xl bg-sun-400 p-2 text-ink-950"><Icon className="h-5 w-5" /></span><div><p className="font-bold">{t}</p><p className="text-sm text-white/70">{s}</p></div></div>
             ))}
           </div>
         </div>
@@ -56,7 +57,7 @@ export default function Auth() {
           </Card>
           <p className="mt-5 text-center text-sm text-slate-500">
             {mode === 'in' ? 'New here? ' : 'Already have an account? '}
-            <button type="button" className="font-semibold text-brand-600" onClick={() => { setMode(mode === 'in' ? 'up' : 'in'); setErr(''); }}>{mode === 'in' ? 'Create an account' : 'Sign in'}</button>
+            <button type="button" className="font-semibold text-brand-700" onClick={() => { setMode(mode === 'in' ? 'up' : 'in'); setErr(''); }}>{mode === 'in' ? 'Create an account' : 'Sign in'}</button>
           </p>
         </div>
       </div>

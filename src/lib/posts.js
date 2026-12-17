@@ -4,9 +4,9 @@ export const STATUS = {
   draft: { label: 'Draft', cls: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300', dot: '#94a3b8' },
   pending: { label: 'Needs approval', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300', dot: '#f59e0b' },
   rejected: { label: 'Sent back', cls: 'bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300', dot: '#f97316' },
-  scheduled: { label: 'Scheduled', cls: 'bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-200', dot: '#7c3aed' },
-  publishing: { label: 'Publishing…', cls: 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300', dot: '#0ea5e9' },
-  published: { label: 'Published', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300', dot: '#10b981' },
+  scheduled: { label: 'Scheduled', cls: 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300', dot: '#0284c7' },
+  publishing: { label: 'Publishing…', cls: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300', dot: '#6366f1' },
+  published: { label: 'Published', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300', dot: '#16a34a' },
   partial: { label: 'Partly published', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300', dot: '#f43f5e' },
   failed: { label: 'Failed', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300', dot: '#e11d48' },
 };

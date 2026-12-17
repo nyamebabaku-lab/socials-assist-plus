@@ -173,7 +173,7 @@ export default function Calendar() {
                     className={cx('group relative min-h-[64px] cursor-pointer border-b border-r border-slate-100 p-1 transition sm:min-h-[118px] sm:p-1.5 dark:border-white/5', i % 7 === 6 && 'border-r-0', !inMonth && 'bg-slate-50/70 dark:bg-white/[.015]', past && inMonth && 'bg-slate-50/40 dark:bg-white/[.02]', drag?.over === d && (past ? 'bg-rose-50 ring-2 ring-inset ring-rose-300 dark:bg-rose-500/10' : 'bg-brand-50 ring-2 ring-inset ring-brand-400 dark:bg-brand-500/15'), picked === d && 'bg-brand-50/60 sm:bg-transparent dark:bg-brand-500/10 sm:dark:bg-transparent')}
                   >
                     <div className="mb-1 flex items-center justify-between">
-                      <span className={cx('inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold', d === today ? 'bg-brand-600 text-white' : inMonth ? 'text-slate-700 dark:text-slate-200' : 'text-slate-300 dark:text-slate-600')}>{Number(d.slice(8))}</span>
+                      <span className={cx('inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold', d === today ? 'bg-brand-700 text-white' : inMonth ? 'text-slate-700 dark:text-slate-200' : 'text-slate-300 dark:text-slate-600')}>{Number(d.slice(8))}</span>
                       {!past && <button type="button" aria-label={`New post on ${d}`} onClick={(e) => { e.stopPropagation(); newOn(d); }} className="hidden rounded-md p-0.5 text-slate-400 opacity-0 transition hover:bg-brand-100 hover:text-brand-700 group-hover:opacity-100 sm:block"><Plus className="h-4 w-4" /></button>}
                     </div>
                     {/* phone: coloured dots; bigger screens: chips */}
@@ -182,7 +182,7 @@ export default function Calendar() {
                     </div>
                     <div className="hidden space-y-1 sm:block">
                       {list.slice(0, 3).map((p) => <Chip key={p.id} post={p} tz={tz} compact={false} draggable={draggable(p)} onPointerDown={(e) => start(p, e)} />)}
-                      {list.length > 3 && <button type="button" onClick={(e) => { e.stopPropagation(); setAnchor(d); setPrefs({ calView: 'week' }); }} className="px-1 text-[11px] font-semibold text-brand-600">+{list.length - 3} more</button>}
+                      {list.length > 3 && <button type="button" onClick={(e) => { e.stopPropagation(); setAnchor(d); setPrefs({ calView: 'week' }); }} className="px-1 text-[11px] font-semibold text-brand-700">+{list.length - 3} more</button>}
                     </div>
                   </div>
                 );
@@ -210,7 +210,7 @@ export default function Calendar() {
                 <div className="mb-2 flex items-center justify-between px-1">
                   <div>
                     <p className="text-[11px] font-bold uppercase text-slate-400">{DOW[(new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7]}</p>
-                    <p className={cx('text-lg font-extrabold', d === today ? 'text-brand-600' : past ? 'text-slate-300 dark:text-slate-600' : '')}>{Number(d.slice(8))}</p>
+                    <p className={cx('text-lg font-extrabold', d === today ? 'text-brand-700' : past ? 'text-slate-300 dark:text-slate-600' : '')}>{Number(d.slice(8))}</p>
                   </div>
                   {!past && <button type="button" aria-label={`New post on ${d}`} onClick={() => newOn(d)} className="rounded-lg p-1 text-slate-400 hover:bg-brand-50 hover:text-brand-700"><Plus className="h-4 w-4" /></button>}
                 </div>

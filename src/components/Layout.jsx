@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { Home, CalendarDays, ListChecks, Image, AtSign, Users, Settings, Plus, ChevronsUpDown, Check, LayoutGrid, WifiOff, Loader2, FlaskConical } from 'lucide-react';
 import Logo, { Mark } from './Logo';
-import { cx, Modal, Button } from './ui';
+import { cx, Modal, Button, Avatar } from './ui';
 import { useStore, switchWorkspace } from '../data/store';
 import { DEMO } from '../config';
 import { canManage, ROLES } from '../lib/posts';
@@ -43,7 +43,7 @@ function WorkspaceSwitcher({ compact }) {
                 <span className="block truncate font-semibold">{w.name}</span>
                 <span className="block text-xs text-slate-500">{ROLES[w.role]?.label}</span>
               </span>
-              {w.id === wsId && <Check className="h-5 w-5 text-brand-600" />}
+              {w.id === wsId && <Check className="h-5 w-5 text-brand-700" />}
             </button>
           ))}
         </div>
@@ -59,32 +59,35 @@ export default function Layout({ children }) {
   return (
     <div className="min-h-screen lg:pl-64">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200/70 bg-white/80 px-4 py-5 backdrop-blur lg:flex dark:border-white/5 dark:bg-ink-900/80">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200/70 bg-white px-4 py-5 lg:flex dark:border-white/5 dark:bg-ink-900">
         <Link to="/" className="mb-5 px-1"><Logo /></Link>
         <WorkspaceSwitcher />
-        <Link to="/compose" className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-600 to-coral-500 font-semibold text-white shadow-md shadow-brand-600/25 transition hover:brightness-110"><Plus className="h-5 w-5" /> Create post</Link>
+        <Link to="/compose" className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-sun-400 font-bold text-ink-950 shadow-sun transition hover:bg-sun-300 active:translate-y-px"><Plus className="h-5 w-5" strokeWidth={2.75} /> Create post</Link>
         <nav className="mt-5 flex-1 space-y-0.5">
           {nav.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cx('flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition', isActive ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5')}>
+            <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cx('relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition', isActive ? 'bg-brand-50 text-brand-800 before:absolute before:-left-4 before:top-2 before:h-6 before:w-1 before:rounded-r-full before:bg-brand-600 dark:bg-brand-500/15 dark:text-brand-200' : 'text-slate-600 hover:bg-slate-100 hover:text-ink-900 dark:text-slate-300 dark:hover:bg-white/5')}>
               <n.icon className="h-[18px] w-[18px]" /> {n.label}
             </NavLink>
           ))}
         </nav>
-        <div className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs dark:bg-white/5">
-          <p className="truncate font-semibold text-slate-700 dark:text-slate-200">{me?.name || session?.email}</p>
-          <p className="text-slate-400">{ROLES[me?.role]?.label}{DEMO ? ' · Demo' : ''}</p>
+        <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5 text-xs dark:bg-white/5">
+          <Avatar name={me?.name || session?.email} className="!h-8 !w-8 text-[11px]" />
+          <div className="min-w-0">
+            <p className="truncate font-semibold text-slate-700 dark:text-slate-200">{me?.name || session?.email}</p>
+            <p className="text-slate-400">{ROLES[me?.role]?.label}{DEMO ? ' · Demo' : ''}</p>
+          </div>
         </div>
       </aside>
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-200/70 bg-white/85 px-3 pb-2 pt-[max(.5rem,env(safe-area-inset-top))] backdrop-blur lg:hidden dark:border-white/5 dark:bg-ink-900/85">
+      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-200/70 bg-white/90 px-3 pb-2 pt-[max(.5rem,env(safe-area-inset-top))] backdrop-blur lg:hidden dark:border-white/5 dark:bg-ink-900/85">
         <Link to="/" aria-label="Home"><Mark size={30} /></Link>
         <div className="min-w-0 flex-1"><WorkspaceSwitcher compact /></div>
         {loading && <Loader2 className="h-4 w-4 animate-spin text-slate-400" />}
         <Link to="/settings" className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5" aria-label="Settings"><Settings className="h-5 w-5" /></Link>
       </header>
 
-      {DEMO && <div className="flex items-center justify-center gap-2 bg-gradient-to-r from-brand-600 to-coral-500 px-3 py-1.5 text-center text-xs font-semibold text-white"><FlaskConical className="h-3.5 w-3.5" /> Demo — nothing is really posted. Viewing as {me?.name} ({ROLES[me?.role]?.label}). <Link to="/settings" className="underline">Switch</Link></div>}
+      {DEMO && <div className="flex items-center justify-center gap-2 bg-ink-900 px-3 py-1.5 text-center text-xs font-semibold text-white"><FlaskConical className="h-3.5 w-3.5 text-sun-300" /> Demo — nothing is really posted. Viewing as {me?.name} ({ROLES[me?.role]?.label}). <Link to="/settings" className="text-sun-300 underline">Switch</Link></div>}
       {!online && <div className="flex items-center justify-center gap-2 bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-900"><WifiOff className="h-3.5 w-3.5" /> No internet — showing the last saved copy.</div>}
 
       <main className="mx-auto max-w-6xl px-4 pb-28 pt-5 sm:px-6 lg:pb-10 lg:pt-8">{children}</main>
@@ -93,7 +96,7 @@ export default function Layout({ children }) {
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200/70 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden dark:border-white/5 dark:bg-ink-900/95">
         {[NAV[0], NAV[1]].map((n) => <BottomLink key={n.to} {...n} />)}
         <Link to="/compose" className="flex items-center justify-center" aria-label="Create post">
-          <span className="-mt-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-600 to-coral-500 text-white shadow-lg shadow-brand-600/30"><Plus className="h-7 w-7" /></span>
+          <span className="-mt-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-sun-400 text-ink-950 shadow-sun ring-4 ring-paper dark:ring-ink-950"><Plus className="h-7 w-7" strokeWidth={2.75} /></span>
         </Link>
         <BottomLink {...NAV[2]} />
         <BottomLink to="/more" label="More" icon={LayoutGrid} />
@@ -105,7 +108,7 @@ export default function Layout({ children }) {
 
 function BottomLink({ to, label, icon: Icon, end }) {
   return (
-    <NavLink to={to} end={end} className={({ isActive }) => cx('flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold', isActive ? 'text-brand-600 dark:text-brand-300' : 'text-slate-500')}>
+    <NavLink to={to} end={end} className={({ isActive }) => cx('flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold', isActive ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500')}>
       <Icon className="h-5 w-5" /> {label}
     </NavLink>
   );

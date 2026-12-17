@@ -33,9 +33,9 @@ export default function Start({ first }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-brand-50 to-[#f7f6fb] p-5 dark:from-ink-900 dark:to-ink-950">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-brand-50 to-paper p-5 dark:from-ink-900 dark:to-ink-950">
       <div className="w-full max-w-md">
-        <div className="mb-6 flex items-center justify-between"><Logo />{!first && <Link to="/" className="text-sm font-semibold text-brand-600">Cancel</Link>}</div>
+        <div className="mb-6 flex items-center justify-between"><Logo />{!first && <Link to="/" className="text-sm font-semibold text-brand-700">Cancel</Link>}</div>
         <h1 className="text-2xl font-extrabold tracking-tight">{first ? 'Let\'s set you up' : 'Add a workspace'}</h1>
         <p className="mt-1 text-sm text-slate-500">A workspace holds one brand's accounts, posts and team. Managing several clients? Make one for each.</p>
         <Segmented className="mt-5" value={mode} onChange={(v) => { setMode(v); setErr(''); }} options={[{ value: 'new', label: 'Start a workspace' }, { value: 'join', label: 'Join with a code' }]} />
@@ -54,7 +54,7 @@ export default function Start({ first }) {
             <Button type="submit" size="lg" className="w-full" loading={busy}>{mode === 'new' ? <><Building2 className="h-4 w-4" /> Create workspace</> : <><KeyRound className="h-4 w-4" /> Join team</>}</Button>
           </form>
         </Card>
-        {first && <p className="mt-5 text-center text-xs text-slate-500">Signed in as {email} · <button type="button" className="font-semibold text-brand-600" onClick={signOut}><LogOut className="inline h-3 w-3" /> Sign out</button></p>}
+        {first && <p className="mt-5 text-center text-xs text-slate-500">Signed in as {email} · <button type="button" className="font-semibold text-brand-700" onClick={signOut}><LogOut className="inline h-3 w-3" /> Sign out</button></p>}
       </div>
     </div>
   );
