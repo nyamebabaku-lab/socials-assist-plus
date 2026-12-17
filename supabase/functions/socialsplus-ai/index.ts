@@ -56,6 +56,7 @@ const SCHEMA = {
   },
 };
 
+const TOWNS = ['accra', 'kumasi', 'tamale', 'takoradi', 'capecoast', 'cape coast', 'tema', 'koforidua', 'sunyani', 'kasoa', 'obuasi', 'techiman', 'bolgatanga', 'lagos', 'abuja', 'eastlegon', 'madina', 'spintex', 'adenta', 'ashaiman', 'nkawkaw', 'winneba'];
 const clip = (x: unknown, n: number) => String(x ?? '').slice(0, n).trim();
 
 Deno.serve(async (req) => {
@@ -91,13 +92,14 @@ Deno.serve(async (req) => {
 
     const system = [
       'You write social media posts for small businesses, mostly in Ghana and West Africa. Write like a skilled local social media manager: natural, specific and human, never generic marketing filler.',
-      'Rules: never invent facts, prices, phone numbers, dates, addresses or offers that are not in the brief or the business notes; if something is missing, write around it. No fake reviews or claims. Keep hashtags relevant (mix of local and topic tags), no spaces inside a hashtag.',
+      'Rules: never invent facts, prices, phone numbers, dates, addresses, towns or cities, or offers that are not in the brief or the business notes; if something is missing, write around it. Only use a place in a hashtag if that place is given. No fake reviews or claims. Keep hashtags relevant (mix of local and topic tags), no spaces inside a hashtag.',
       'The main caption is used on every chosen platform unless you give a platform its own text in platform_texts. Give platform_texts for a platform only when the main caption plus its hashtags would break that platform\'s hard limit, or the platform clearly needs a different style. Respect every hard limit exactly.',
     ].join('\n');
     const lines = [
       `Business: ${clip(ws.name, 120)}`,
       ws.brand_voice ? `Business notes and brand voice (from the owner):\n${clip(ws.brand_voice, 1500)}` : '',
       platforms.length ? `Chosen platforms:\n${platforms.map((p: string) => `- ${p} (${PLATFORMS[p].name}): ${PLATFORMS[p].note}; limit ${PLATFORMS[p].limit} characters`).join('\n')}` : 'No platforms chosen yet: write for Facebook and Instagram.',
+      platforms.some((p: string) => PLATFORMS[p].title) ? `REQUIRED: every option must have a non-empty "title" (max 100 characters, catchy, searchable, no hashtags) for ${platforms.filter((p: string) => PLATFORMS[p].title).map((p: string) => PLATFORMS[p].name).join(' and ')}.` : 'Leave "title" empty.',
       `Language: ${LANGS[body.language] || LANGS.en}`,
       `Tone: ${TONES[body.tone] || TONES.friendly}`,
       body.emojis === false ? 'Do not use emojis.' : 'Use a few fitting emojis.',
@@ -135,10 +137,13 @@ Deno.serve(async (req) => {
     out = JSON.parse(textBlock?.text || '{}');
     usedModel = msg.model; tokensIn = msg.usage?.input_tokens ?? 0; tokensOut = msg.usage?.output_tokens ?? 0;
     }
+    // Drop hashtags naming a town that the brief / business notes never mention (the AI sometimes guesses one).
+    const known = `${brief} ${text} ${ws.brand_voice} ${ws.name}`.toLowerCase();
+    const wrongPlace = (h: string) => TOWNS.some((t) => h.toLowerCase().includes(t) && !known.includes(t));
     const options = ((out.options || []) as never[]).slice(0, 4).map((o: { caption: string; hashtags: string[]; title: string; platform_texts: { platform: string; text: string }[] }) => ({
       caption: String(o.caption || '').trim(),
-      hashtags: (o.hashtags || []).map((h) => `#${String(h).replace(/^#+/, '').replace(/\s+/g, '')}`).filter((h) => h.length > 1).slice(0, 30),
-      title: String(o.title || '').slice(0, 100),
+      hashtags: (o.hashtags || []).map((h) => `#${String(h).replace(/^#+/, '').replace(/\s+/g, '')}`).filter((h) => h.length > 1 && !wrongPlace(h)).slice(0, 30),
+      title: (String(o.title || '').trim() || (platforms.some((p: string) => PLATFORMS[p].title) ? String(o.caption || '').split(/(?<=[.!?])\s|\n/)[0].replace(/#\S+/g, '').trim() : '')).slice(0, 100),
       platform_texts: (o.platform_texts || []).filter((x) => platforms.includes(x.platform) && x.text),
     })).filter((o: { caption: string }) => o.caption);
     if (!options.length) return json({ error: 'The AI gave no usable text. Please try again.' }, 502);
@@ -184,7 +189,7 @@ async function askGemini(key: string, system: string, prompt: string) {
     if (r.status === 400 && /api key/i.test(body?.error?.message || '')) return { error: 'The AI key is not working. Tell the app owner.', status: 503 };
     if (r.status === 401 || r.status === 403) return { error: 'The AI key is not working. Tell the app owner.', status: 503 };
     if (r.status === 429) return { error: 'The free AI is busy (too many requests). Try again in a minute.', status: 429 };
-    if (!r.ok) return { error: 'The AI service had a problem. Please try again.', status: 502 };
+    if (!r.ok) { console.error('gemini', model, r.status, JSON.stringify(body).slice(0, 600)); return { error: 'The AI service had a problem. Please try again.', status: 502 }; }
     const cand = body.candidates?.[0];
     if (!cand || cand.finishReason === 'SAFETY' || body.promptFeedback?.blockReason) return { error: 'The AI would not write this one. Try different wording.', status: 422 };
     const text = (cand.content?.parts || []).filter((p: { text?: string; thought?: boolean }) => p.text && !p.thought).map((p: { text: string }) => p.text).join('');
