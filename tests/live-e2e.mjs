@@ -79,6 +79,21 @@ try {
   const gone = await must(owner.from('posts').delete().eq('import_batch', batch).not('status', 'in', '(publishing,published,partial)').select('id'));
   ok('undo import', gone.length === 3);
 
+  // AI writer
+  await must(owner.from('workspaces').update({ brand_voice: 'E2E voice', ai_monthly_limit: 99999 }).eq('id', ws));
+  const [wsRow] = await must(owner.from('workspaces').select('brand_voice, ai_monthly_limit').eq('id', ws));
+  ok('AI: owner saves brand voice; cannot raise own limit', wsRow.brand_voice === 'E2E voice' && wsRow.ai_monthly_limit === 300, JSON.stringify(wsRow));
+  const ask = async (c) => { const r = await c.functions.invoke('socialsplus-ai', { body: { workspace_id: ws, mode: 'write', brief: 'E2E test', platforms: ['facebook'] } }); return r.error ? { status: r.error.context?.status, body: await r.error.context?.json?.().catch(() => null) } : { status: 200, body: r.data }; };
+  const outAsk = await ask(outsider);
+  const staffAsk = await ask(staff);
+  const keySet = staffAsk.status === 200;
+  ok('AI: outsider refused', outAsk.status === 403, JSON.stringify(outAsk));
+  ok(keySet ? 'AI: staff gets captions' : 'AI: staff gets "not switched on yet" (no key)', keySet ? staffAsk.body.options?.length > 0 : staffAsk.status === 503 && /not switched on/.test(staffAsk.body?.error), JSON.stringify(staffAsk));
+  ok('AI: usage readable', typeof (await must(staff.rpc('ai_used', { ws }))) === 'number');
+  sql(`update socialsplus.workspaces set ai_monthly_limit = 0 where id = '${ws}'`);
+  const capped = await ask(staff);
+  ok('AI: monthly limit enforced', capped.status === 429 && /used all 0/.test(capped.body?.error), JSON.stringify(capped));
+
   const edit = await owner.from('posts').update({ caption: 'changed' }).eq('id', post.id);
   ok('published post is locked', /gone out/.test(edit.error?.message || ''), edit.error?.message);
   ok('outsider reads no posts', (await must(outsider.from('posts').select('id'))).length === 0);

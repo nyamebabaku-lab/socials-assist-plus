@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, Moon, Sun, Monitor, Trash2, DoorOpen, Plus, RotateCcw, KeyRound } from 'lucide-react';
-import { useStore, updateWorkspace, deleteWorkspace, removeMember, signOut, setPrefs, viewAs, boot } from '../data/store';
-import { Card, Button, Field, Input, Select, Segmented, Avatar, Toggle, cx } from '../components/ui';
+import { LogOut, Moon, Sun, Monitor, Trash2, DoorOpen, Plus, RotateCcw, KeyRound, Sparkles } from 'lucide-react';
+import { useStore, aiUsed, updateWorkspace, deleteWorkspace, removeMember, signOut, setPrefs, viewAs, boot } from '../data/store';
+import { Card, Button, Field, Input, Select, Segmented, Avatar, Toggle, Textarea, cx } from '../components/ui';
 import { toast } from '../components/toast';
 import { TIMEZONES } from '../lib/time';
 import { canManage, ROLES } from '../lib/posts';
@@ -57,6 +57,8 @@ export default function Settings() {
         </div>
       </Card>
 
+      <BrandVoice manager={manager} />
+
       <Card className="p-5">
         <h2 className="mb-1 font-bold">Alerts</h2>
         <p className="mb-2 text-sm text-slate-500">The bell shows when posts need approval, are approved or sent back, or don't go out.</p>
@@ -110,5 +112,30 @@ export default function Settings() {
       </Card>
       <p className="pb-4 text-center text-xs text-slate-400">Socials Assist Plus · version 0.1 (stage 1)</p>
     </div>
+  );
+}
+
+function BrandVoice({ manager }) {
+  const { workspace } = useStore();
+  const [voice, setVoice] = useState(workspace?.brand_voice || '');
+  const [busy, setBusy] = useState(false);
+  const [used, setUsed] = useState(null);
+  useEffect(() => { setVoice(workspace?.brand_voice || ''); aiUsed().then(setUsed); }, [workspace?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const limit = workspace?.ai_monthly_limit ?? 300;
+  return (
+    <Card className="p-5">
+      <h2 className="mb-1 flex items-center gap-2 font-bold"><Sparkles className="h-4 w-4 text-sun-500" /> AI writer: brand voice</h2>
+      <p className="mb-3 text-sm text-slate-500">Tell the AI about the business and how you like to sound. It uses this for every caption, and won't make up details that aren't here or in your request.</p>
+      <Textarea rows={4} maxLength={1500} disabled={!manager} value={voice} onChange={(e) => setVoice(e.target.value)} placeholder="e.g. Family bakery in Kumasi since 2009. Fresh bread, meat pies, cakes to order. Warm and homely, a little playful. We deliver in Kumasi. Order on WhatsApp 024 000 0000." />
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        {manager && <Button loading={busy} disabled={voice === (workspace?.brand_voice || '')} onClick={async () => { setBusy(true); try { await updateWorkspace({ brand_voice: voice.trim() }); toast.success('Brand voice saved'); } catch (e) { toast.error('Could not save', e.message); } finally { setBusy(false); } }}>Save</Button>}
+        {used != null && (
+          <div className="min-w-[180px] flex-1">
+            <div className="mb-1 flex justify-between text-xs text-slate-500"><span>AI requests this month</span><b>{used} / {limit}</b></div>
+            <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10"><div className="h-full rounded-full bg-sun-400" style={{ width: `${Math.min(100, (used / Math.max(limit, 1)) * 100)}%` }} /></div>
+          </div>
+        )}
+      </div>
+    </Card>
   );
 }

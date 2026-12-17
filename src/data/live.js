@@ -136,7 +136,18 @@ export const live = {
     if (m.path) await supabase.storage.from(BUCKET).remove([m.path]);
   },
 
-  updateWorkspace: (id, patch) => must(supabase.from('workspaces').update(pick(patch, ['name', 'timezone', 'color'])).eq('id', id)),
+  updateWorkspace: (id, patch) => must(supabase.from('workspaces').update(pick(patch, ['name', 'timezone', 'color', 'brand_voice'])).eq('id', id)),
+  aiUsed: (wsId) => must(supabase.rpc('ai_used', { ws: wsId })),
+  async aiWrite(wsId, req) {
+    const { data, error } = await supabase.functions.invoke('socialsplus-ai', { body: { ...req, workspace_id: wsId } });
+    if (error) {
+      let msg = error.message;
+      try { msg = (await error.context.json()).error || msg; } catch { /* not JSON */ }
+      if (/Failed to send|NetworkError|fetch/i.test(msg)) msg = 'Could not reach the AI writer. Check your internet.';
+      throw new Error(msg);
+    }
+    return data;
+  },
   async deleteWorkspace(id) {
     const files = await all(() => supabase.from('media').select('path').eq('workspace_id', id).order('id'));
     const r = await must(supabase.from('workspaces').delete().eq('id', id).select('id'));

@@ -4,6 +4,7 @@ import { idbStorage } from '../lib/idbStorage';
 import { uid } from '../lib/format';
 import { applyRules, outcome, SENT } from '../lib/posts';
 import { fromZoned, todayYmd, addDays } from '../lib/time';
+import { demoWrite } from '../lib/ai';
 
 const KEY = 'sap-demo-db';
 const TZ = 'Africa/Accra';
@@ -79,7 +80,7 @@ function seed() {
   }
   return {
     workspaces: [
-      { id: W, name: 'Asante Bakery', timezone: TZ, color: '#0f766e', created_by: 'demo-ama', created_at: at(-30, '09:00'), updated_at: now() },
+      { id: W, name: 'Asante Bakery', timezone: TZ, color: '#0f766e', brand_voice: 'Family bakery in Kumasi since 2009. Fresh bread, meat pies, cakes to order. Warm and homely, a little playful. We deliver in Kumasi. Order by WhatsApp.', ai_monthly_limit: 300, created_by: 'demo-ama', created_at: at(-30, '09:00'), updated_at: now() },
       { id: W2, name: 'Kumasi Fitness Club', timezone: TZ, color: '#f59e0b', created_by: 'demo-ama', created_at: at(-20, '09:00'), updated_at: now() },
     ],
     secrets: { [W]: 'BAKE24', [W2]: 'FIT777' },
@@ -304,6 +305,19 @@ export const demo = {
     db.media = db.media.filter((y) => y.id !== m.id); await save();
   },
 
+  async aiUsed(wsId) { await open(); return (db.aiUsage || []).filter((x) => x.ws === wsId && x.at.slice(0, 7) === now().slice(0, 7)).length; },
+  async aiWrite(wsId, req) {
+    await open(); mustMember(wsId);
+    const ws = db.workspaces.find((w) => w.id === wsId);
+    const used = await demo.aiUsed(wsId);
+    const limit = ws.ai_monthly_limit ?? 300;
+    if (used >= limit) throw new Error(`This workspace has used all ${limit} AI requests for this month.`);
+    if (req.mode === 'improve' ? !String(req.text || '').trim() : !String(req.brief || '').trim()) throw new Error(req.mode === 'improve' ? 'Write some text first' : 'Say what the post is about');
+    await wait(900);
+    (db.aiUsage ||= []).push({ ws: wsId, at: now() });
+    await save();
+    return { options: demoWrite(req, ws.name), used: used + 1, limit, demo: true };
+  },
   async updateWorkspace(id, patch) { await open(); mustManager(id); Object.assign(db.workspaces.find((w) => w.id === id), patch, { updated_at: now() }); await save(); },
   async deleteWorkspace(id) {
     await open(); if (mustMember(id).role !== 'owner') throw new Error('Only an owner can delete the workspace');

@@ -236,3 +236,7 @@ export async function removeMember(userId) {
 }
 export async function newInvite() { const code = await call(() => api.newInvite(get().wsId)); set({ inviteCode: code }); }
 export const setPrefs = (p) => set({ prefs: { ...get().prefs, ...p } });
+
+// ------------------------------------------------------------------ AI writer
+export const aiWrite = (req) => call(() => api.aiWrite(get().wsId, req));
+export const aiUsed = () => api.aiUsed(get().wsId).catch(() => null);

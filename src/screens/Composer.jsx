@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom';
-import { ImagePlus, X, Send, CalendarClock, FileText, AlertTriangle, AlertCircle, CheckCircle2, ArrowLeft, Clock, Wand2, Trash2, Undo2, ChevronLeft, AtSign } from 'lucide-react';
+import { ImagePlus, X, Send, CalendarClock, FileText, AlertTriangle, AlertCircle, CheckCircle2, ArrowLeft, Clock, Wand2, Trash2, Undo2, ChevronLeft, AtSign, Sparkles } from 'lucide-react';
 import { useStore, savePost, deletePost } from '../data/store';
 import { Button, Card, Field, Input, Textarea, MediaThumb, AccountAvatar, PlatformIcon, Empty, cx } from '../components/ui';
 import MediaPicker, { UploadButton } from '../components/MediaPicker';
 import PostPreviews from '../components/Preview';
+import AIWriter from '../components/AIWriter';
+import { applyOption } from '../lib/ai';
 import { toast } from '../components/toast';
 import { PLATFORMS, checkPost, charCount, textFor } from '../lib/platforms';
 import { canEdit, canManage, saveMode, isSent } from '../lib/posts';
@@ -43,6 +45,7 @@ export default function Composer() {
   const [f, setF] = useState(init);
   useEffect(() => setF(init), [init]);
   const [custom, setCustom] = useState(null);   // platform tab being customised
+  const [ai, setAi] = useState(false);
   const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState('');
   const up = (p) => setF((s) => ({ ...s, ...p }));
@@ -153,11 +156,14 @@ export default function Composer() {
 
           {/* 2. Text */}
           <Card className="p-4 sm:p-5">
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
               <Step n={2}>Text</Step>
+              <span className="flex-1" />
+              <button type="button" onClick={() => setAi(true)} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-sun-300 to-sun-400 px-3 py-1.5 text-xs font-bold text-ink-950 shadow-sm transition hover:brightness-105"><Sparkles className="h-3.5 w-3.5" /> Write with AI</button>
               {tightest && <span className={cx('text-xs font-semibold', charCount(f.caption) > PLATFORMS[tightest].limit ? 'text-rose-600' : 'text-slate-400')}>{charCount(f.caption)} / {PLATFORMS[tightest].limit.toLocaleString()} ({PLATFORMS[tightest].name})</span>}
             </div>
             <Textarea value={f.caption} onChange={(e) => up({ caption: e.target.value })} rows={6} placeholder="What do you want to say? Add hashtags like #Kumasi" className="min-h-[150px] text-base" />
+            <AIWriter open={ai} onClose={() => setAi(false)} platforms={platforms} currentText={f.caption} onUse={(o) => { up(applyOption(f, o, platforms)); setCustom(null); }} />
             {platforms.length > 0 && (
               <div className="mt-4">
                 <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300"><Wand2 className="h-4 w-4 text-brand-500" /> Change it for one platform <span className="font-normal text-slate-400">(optional)</span></p>

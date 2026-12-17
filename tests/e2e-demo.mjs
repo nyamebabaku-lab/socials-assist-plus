@@ -90,7 +90,7 @@ await step('own text per platform + X limit', async () => {
   await acc('X').click();
   await page.getByPlaceholder(/What do you want to say/).fill('x'.repeat(300));
   await page.getByText(/300 characters; X allows 280/).waitFor();
-  await page.getByText('Change it for one platform').locator('xpath=../..').getByRole('button').first().click();
+  await page.getByText('Change it for one platform').locator('xpath=..').getByRole('button').first().click();
   await page.getByLabel('Text for X').fill('Short version for X');
   await page.getByText(/Ready for X/).waitFor();
 });
@@ -259,6 +259,33 @@ await step('alerts: staff submits → manager gets an alert → approves many at
   await page.getByRole('button', { name: /Alerts, \d+ new/ }).first().click();
   await page.getByText('Your post was approved').first().waitFor();
   await page.keyboard.press('Escape');
+});
+
+await step('AI writer: write 3 options, use one, then improve it', async () => {
+  await viewAs('Ama Owusu');
+  await page.goto(`${URL}#/compose`);
+  await acc('Facebook').click();
+  await acc('X').click();
+  await page.getByRole('button', { name: /Write with AI/ }).click();
+  await page.getByPlaceholder(/Christmas cakes now taking orders/).fill('Christmas cakes now taking orders, three sizes, order on WhatsApp three days ahead');
+  await page.getByRole('button', { name: /Write 3 options/ }).click();
+  await page.getByText('Option 3').waitFor();
+  await page.getByText(/AI requests left this month/).waitFor();
+  await shot('18-ai-writer');
+  await page.getByRole('button', { name: /Use this/ }).first().click();
+  await toast(/Text added/);
+  const text = await page.getByPlaceholder(/What do you want to say/).inputValue();
+  if (!/Christmas cakes/i.test(text)) throw new Error(`text not filled: ${text}`);
+  await page.getByRole('button', { name: /Write with AI/ }).click();
+  await page.getByRole('button', { name: /Add call to action/ }).click();
+  await page.getByText('Option 2').waitFor();
+  await page.keyboard.press('Escape');
+});
+
+await step('settings: brand voice', async () => {
+  await page.goto(`${URL}#/settings`);
+  await page.getByText(/AI writer: brand voice/).waitFor();
+  await page.getByText(/AI requests this month/).waitFor();
 });
 
 // ---------------------------------------------------------------- phone

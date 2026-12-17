@@ -7,6 +7,7 @@ import { PGlite } from '@electric-sql/pglite';
 const sql = readFileSync(new URL('../supabase/migrations/0001_socialsplus.sql', import.meta.url), 'utf8')
   .split('-- ------------------------------------------------------------------ STORAGE (Supabase only)')[0];
 const sql3 = readFileSync(new URL('../supabase/migrations/0003_stage2.sql', import.meta.url), 'utf8');
+const sql4 = readFileSync(new URL('../supabase/migrations/0004_ai.sql', import.meta.url), 'utf8');
 
 const db = new PGlite();
 const U = { owner: '00000000-0000-0000-0000-000000000001', mgr: '00000000-0000-0000-0000-000000000002', staff: '00000000-0000-0000-0000-000000000003', free: '00000000-0000-0000-0000-000000000004', out: '00000000-0000-0000-0000-000000000005' };
@@ -21,6 +22,7 @@ await db.exec(`
 `);
 await db.exec(sql);
 await db.exec(sql3);
+await db.exec(sql4);
 
 /** Runs as a signed-in user (or as the server when who is null). */
 async function as(who, q, params) {
@@ -172,6 +174,18 @@ test('imports: one summary alert; review many at once; undo by batch', async () 
   const st = await as('staff', 'select status from socialsplus.posts where import_batch = $1 order by caption', [batch]);
   assert.deepEqual(st.map((r) => r.status), ['scheduled', 'scheduled', 'pending']);
   assert.equal((await as('staff', 'delete from socialsplus.posts where import_batch = $1 returning id', [batch])).length, 3, 'writer can undo their own import');
+});
+
+test('AI: brand voice editable by managers, the limit is not; usage only written by the server', async () => {
+  await as('mgr', `update socialsplus.workspaces set brand_voice = 'Warm, local, short', ai_monthly_limit = 99999 where id = $1`, [ws]);
+  const w = (await as(null, `select brand_voice, ai_monthly_limit from socialsplus.workspaces where id = $1`, [ws]))[0];
+  assert.equal(w.brand_voice, 'Warm, local, short');
+  assert.equal(w.ai_monthly_limit, 300);
+  await assert.rejects(as('owner', `insert into socialsplus.ai_usage (workspace_id, kind) values ($1, 'write')`, [ws]));
+  await as(null, `insert into socialsplus.ai_usage (workspace_id, kind) values ($1, 'write'), ($1, 'write')`, [ws]);
+  assert.equal((await as('staff', `select socialsplus.ai_used($1) n`, [ws]))[0].n, 2);
+  assert.equal((await as('out', `select socialsplus.ai_used($1) n`, [ws]))[0].n, 0);
+  assert.equal((await as('out', `select * from socialsplus.ai_usage`)).length, 0);
 });
 
 test('team rules', async () => {

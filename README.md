@@ -6,7 +6,7 @@ Facebook, Instagram, TikTok, YouTube, X, LinkedIn, Threads, Pinterest and Google
 - Live app: https://nyamebabaku-lab.github.io/socials-assist-plus/ (after go-live)
 - Demo (nothing is posted; switch between owner / manager / staff in Settings): `/demo/`
 
-## Stage 1 (this version)
+## Stage 1
 - Email sign-in; workspaces (one per brand or client), invite codes
 - Roles: Owner, Manager, Staff — per-staff "posts need approval"; approve / send back with a note
 - Composer: one post → many accounts, own text/title per platform, live checks against each platform's rules
@@ -14,6 +14,21 @@ Facebook, Instagram, TikTok, YouTube, X, LinkedIn, Threads, Pinterest and Google
 - Calendar: month and week, drag a post to another day (phone: week view, press and hold)
 - Publisher: `socialsplus.run_due()` runs every minute (pg_cron). **Test mode**: accounts are test accounts and
   posts are marked published without being sent. Real posting comes in stage 4 when each platform approves the app.
+
+## Stage 2
+- Bulk import (`/import`): CSV, Excel or Publer files; column matching; per-row checks; accounts that can't take a
+  row are left out for that row; undo an import. Previews for each platform. Alerts bell (+ pop-ups on this device).
+  Select many posts to approve or delete.
+
+## Stage 3: AI caption writer
+- "Write with AI" in the composer: write 3 options from a short brief, or improve your text (shorter, friendlier,
+  call to action…). Fits each chosen platform (own short text for X, titles for YouTube/Pinterest).
+- Settings → Brand voice: business details and style the AI uses every time. 300 AI requests per workspace a month
+  (`workspaces.ai_monthly_limit`, changed only with SQL).
+- Edge Function `supabase/functions/socialsplus-ai` calls Claude (`claude-opus-5-5`, low effort). **Needs the secret
+  `ANTHROPIC_API_KEY`**; until it is set the writer says "not switched on yet". Optional `SOCIALSPLUS_AI_MODEL`.
+  Deploy: `npx supabase functions deploy socialsplus-ai --project-ref jepkzvunetajsgscoelv --use-api --yes`
+- The demo uses a template writer (no AI).
 
 ## Code
 - `src/lib/` pure logic (platform rules, time zones, approval rules) — `npm test`
